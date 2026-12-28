@@ -63,7 +63,7 @@
 
 ## Quick Install (macOS)
 
-1. Download `PingTodo-v0.1.0-arm64.dmg` (`5.2 MB`) from **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)**.
+1. Download `PingTodo-v0.1.0-arm64.dmg` (`5.3 MB`) from **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)**.
 2. Open the `.dmg` and drag **`PingTodo.app`** into **`Applications`**.
 3. **First launch note**: This community build is ad-hoc signed (not Apple notarized yet). If macOS Gatekeeper warns on first launch, run once in Terminal:
 
@@ -82,8 +82,19 @@ When you run multiple **Antigravity, Claude Code, Codex, Cursor, DSH, and OpenCo
 - **No hijacked terminals or SQLite lock-in**: Keep using your favorite terminal and editor. Every task lives in a clean daily `todo-YYYY-MM-DD.md` file with lossless single-line patching that preserves all your notes, headings, and blank lines.
 - **Waiting-on-You Delivery Inbox**: Completed AI turns and local artifacts surface in a dedicated review inbox with automatic `@repo` detection — zero noise dumped into your daily todo list.
 - **Return to Origin Session**: Automatically traces which historical conversation created or worked on a task and takes you back to that thread instead of spawning a blank chat.
-- **Collapsible Multi-Worktree Git Radar**: Hardened read-only probe (`--no-optional-locks`, `core.fsmonitor=false`, 3s timeout) watches main repos and hidden `.claude/worktrees/` / `.codex/worktrees/` without fighting agents for `.git/index.lock`.
+- **Collapsible Multi-Worktree Git Radar**: Hardened read-only probe (`--no-optional-locks`, `core.fsmonitor=false`, 3s timeout) watches main repos and hidden `.claude/worktrees/`, `.codex/worktrees/`, `.cursor/worktrees/`, `.dsh/worktrees/`, and `.opencode/worktrees/` without fighting agents for `.git/index.lock`.
 - **Solo Builder Essentials**: Global menu bar popover (`⌥⇧T`), 04:00 AM logical day rollover with 3-day carryover triage, one-click same-Wi-Fi mobile read-only QR dashboard, optional daily ops alert bar, and instant deterministic evening Ship Log.
+
+### Native 6-Agent Support Matrix
+
+| Tool | 1-Click Official Connect (Lossless Backup) | Waiting-on-You Inbox | Return to Origin Session | Hidden Worktrees |
+| :--- | :--- | :--- | :--- | :---: |
+| **Antigravity** | Official `mcp_config.json` | Read-only artifacts & finished replies | Focus desktop app & jump to conversation | ✅ |
+| **Claude Code** | Official MCP + global Hooks | Real-time Stop hook + local sessions | Exact `claude --resume <id>` | ✅ `.claude/worktrees/` |
+| **Codex** | Official MCP + global Hooks | Real-time hooks + session index | Exact `codex resume <id>` | ✅ `.codex/worktrees/` |
+| **Cursor** | Global `mcp.json` + `hooks.json` | Real-time Stop hook | Focus Cursor on origin project | ✅ `.cursor/worktrees/` |
+| **DSH**<sub> (DeepSeek Harness)</sub> | Lossless `@deepseek-ai/dsh-mcp-client` patch in `cordis.patch.yml` | Read-only `session_projcache` scan | Focus DeepSeek Harness desktop app | ✅ `.dsh/worktrees/` |
+| **OpenCode** | Official local MCP in `opencode.json` | Read-only `opencode.db` query (zero lock contention) | Exact `opencode --session <id>` or desktop focus | ✅ `.opencode/worktrees/` |
 
 ### How PingTodo Compares
 

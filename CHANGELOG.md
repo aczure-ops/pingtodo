@@ -14,15 +14,15 @@ Initial public open-source release of **PingTodo** for macOS (Apple Silicon / ma
   - Single-file standard GFM `<notes_dir>/todo-YYYY-MM-DD.md` persistence with lossless in-place line patching, atomic `.tmp` + `fsync` + `rename`, and SHA-256 self-write loop prevention.
   - Configurable logical day rollover (default `04:00`) and 3-day carryover triage modal (`split`, move to `icebox.md`, or `drop`).
 - **1-Click Agent Connect (MCP + Hooks)**:
-  - Native setup and clean disconnect for **Antigravity**, **Claude Code**, **Codex**, and **Cursor** via JSON-RPC 2.0 stdio MCP (`pingtodo mcp`) and fail-open lifecycle hooks (`pingtodo hook`).
+  - Native setup and clean disconnect for **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **DSH (DeepSeek Harness)**, and **OpenCode** via JSON-RPC 2.0 stdio MCP (`pingtodo mcp`) and fail-open lifecycle hooks (`pingtodo hook`), with automatic `.pingtodo.bak` backups.
   - `pingtodo init` idempotent `AGENTS.md` injection and `@AGENTS.md` bridge for existing `CLAUDE.md` files.
 - **Waiting-on-You Delivery Inbox**:
-  - Automatically surfaces completed AI agent turns and deliverables (Antigravity brain artifacts, recent Codex sessions, and Agent Stop hook outputs) with `@repo` badges and 1-click Open / Dismiss / Promote to Todo actions without polluting `todo.md`.
+  - Automatically surfaces completed AI agent turns and deliverables (Antigravity brain artifacts & replies, Codex sessions, DSH `session_projcache`, read-only OpenCode `opencode.db`, and Agent Stop hook outputs) with color-coded agent + `@repo` badges and 1-click Open / Dismiss / Promote to Todo actions without polluting `todo.md`.
 - **1-Click Return to Origin Session**:
-  - Read-only local historical session discovery across Antigravity, Codex, and Claude Code to focus and jump back to the originating conversation.
+  - Read-only local historical session discovery across Antigravity, Codex, Claude Code, DSH, and OpenCode to focus and jump back to the originating conversation.
 - **Collapsible Multi-Worktree Git Radar**:
   - Hardened read-only probe (`git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null`, `3s` hard timeout) with zero `.git/index.lock` contention and zero RCE risk.
-  - Automatic discovery across main repositories, `.claude/worktrees/`, `.codex/worktrees/`, `.vibe-kanban-workspaces/`, and external linked worktrees with dirty, unpushed, detached HEAD, and orphan detection plus 7-day stale branch auto-folding.
+  - Automatic discovery across main repositories, `.claude/worktrees/`, `.codex/worktrees/`, `.cursor/worktrees/`, `.dsh/worktrees/`, `.opencode/worktrees/`, `.vibe-kanban-workspaces/`, and external linked worktrees with dirty, unpushed, detached HEAD, and orphan detection plus 7-day stale branch auto-folding.
 - **macOS Liquid Glass UI, Menu Bar & Companion Modes**:
   - Native macOS Liquid Glass desktop cockpit, menu bar traffic-light status capsule, and global `⌥⇧T` (`Alt+Shift+T`) popover window.
   - Isolated `--demo` sandbox mode and same-Wi-Fi `--lan` read-only mobile QR dashboard with ephemeral tokens and `$HOME` path redaction.

@@ -63,7 +63,7 @@
 
 ## 30 秒安装上手（macOS Apple Silicon）
 
-1. 前往 **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)** 下载 `PingTodo-v0.1.0-arm64.dmg`（仅 `5.2 MB`）。
+1. 前往 **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)** 下载 `PingTodo-v0.1.0-arm64.dmg`（仅 `5.3 MB`）。
 2. 双击打开 `.dmg`，把 **`PingTodo.app`** 拖进 **`Applications`**（应用程序）。
 3. **首次打开防拦截**（目前为开源自签版，尚未走 Apple 付费公证，若系统提示“无法验证开发者”或“已损坏”，在终端粘贴执行一次即可）：
 
@@ -85,10 +85,21 @@ xattr -cr /Applications/PingTodo.app
 
 - **后台跑完忘了验收**：开了一排窗口，哪个会话刚改完代码、哪个产出文档在等你拍板，根本顾不过来；
 - **到处找刚才那个会话**：待办写着“修 XX 告警”，想继续聊却找不到原来在哪个窗口聊的，只能硬着头皮重开新对话；
-- **隐藏 Worktree 漏交漏推**：`.claude/worktrees/`、`.codex/worktrees/` 里改了一堆文件忘了 Commit，或者提交完忘了 Push；
+- **隐藏 Worktree 漏交漏推**：`.claude/worktrees/`、`.codex/worktrees/`、`.dsh/worktrees/`、`.opencode/worktrees/` 里改了一堆文件忘了 Commit，或者提交完忘了 Push；
 - **不想再被重型看板绑架**：很多工具要你登录云端账号、把数据锁进 SQLite、甚至强行接管你的终端——我们只想要一份 **Obsidian / VS Code 都能直接打开改的纯文本 Markdown**。
 
 **PingTodo 做的是「不打扰的旁路副驾」**：你照常在自己习惯的软件里用任何 AI，PingTodo 安静常驻在 macOS 菜单栏，把 **待办清单 + AI 完工验收 + 多仓库红绿灯** 收在一屏里。
+
+### 原生支持的 6 款 AI 编程工具
+
+| 工具 | 一键协议接入（自动备份无损断开） | 「待你验收」自动捕获 | 一键回原会话 / 续接 | 隐藏 Worktree 雷达 |
+| :--- | :--- | :--- | :--- | :---: |
+| **Antigravity** | 官方 `mcp_config.json` 直连 | 只读扫描交付文档与完工回复 | 自动唤起桌面端并直达原会话 | ✅ |
+| **Claude Code** | 官方 MCP + 全局 Hooks | 实时 Stop Hook + 本地会话 | `claude --resume <id>` 精确续接 | ✅ `.claude/worktrees/` |
+| **Codex** | 官方 MCP + 全局 Hooks | 实时 Hook + 本地会话索引 | `codex resume <id>` 精确续接 | ✅ `.codex/worktrees/` |
+| **Cursor** | 全局 `mcp.json` + `hooks.json` | 实时 Stop Hook | 切回 Cursor 原项目目录 | ✅ `.cursor/worktrees/` |
+| **DSH**<sub> (DeepSeek Harness)</sub> | `cordis.patch.yml` 无损注入 `@deepseek-ai/dsh-mcp-client` | 只读扫描 `session_projcache` 完工回复与卡点 | 切回 DeepSeek Harness 桌面端并定位原会话 | ✅ `.dsh/worktrees/` |
+| **OpenCode** | `opencode.json` 官方本地 MCP 直连 | 只读查询 `opencode.db`（不抢写锁） | `opencode --session <id>` 精确续接或切回桌面端 | ✅ `.opencode/worktrees/` |
 
 ### 和同类工具有什么不一样？
 
@@ -114,11 +125,11 @@ xattr -cr /Applications/PingTodo.app
 - 你可以一键 **「回原会话 / 去看看 / 转入待办 / 已阅」**，保持左侧今日待办永远干净聚焦。
 
 ### 3. 「哪儿来的回哪儿去」：一键跳回原会话，不瞎新建
-- 自动溯源每条待办对应的历史对话（仅匹配你授权接入的 Agent），卡片上直接亮出来源会话。
-- 点 **「回原会话 / 回 Claude / 回 Codex」** 直接切回原始上下文继续聊；只有你主动点旁边 `▾` 菜单时，才会新开对话。
+- 自动溯源每条待办对应的历史对话（仅匹配你授权接入的 Agent），卡片上直接亮出来源会话与专属色标。
+- 点 **「回原会话 / 回 Claude / 回 Codex / 回 DSH / 回 OpenCode」** 直接切回原始上下文继续聊；只有你主动点旁边 `▾` 菜单时，才会新开对话。
 
 ### 4. 可折叠多 Worktree 雷达（只读安全、不抢锁）
-- 平时默认折叠成右侧底部一条红绿灯摘要栏（如 `3 项待留意 · 2 干净`），完全不占空间；点开即可穿透查看主仓库以及 `.claude/worktrees/`、`.codex/worktrees/` 里的未提交改动、未推送分支和 7 天以上的历史残留。
+- 平时默认折叠成右侧底部一条红绿灯摘要栏（如 `3 项待留意 · 2 干净`），完全不占空间；点开即可穿透查看主仓库以及 `.claude/worktrees/`、`.codex/worktrees/`、`.cursor/worktrees/`、`.dsh/worktrees/`、`.opencode/worktrees/` 里的未提交改动、未推送分支和 7 天以上的历史残留。
 - 100% 只读探测（绝不执行写命令、绝不和正在干活的 AI 抢 `.git/index.lock`）。
 
 ### 5. 为一人公司准备的顺手小工具
