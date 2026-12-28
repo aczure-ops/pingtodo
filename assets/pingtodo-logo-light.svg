@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 160" width="790" height="160" fill="none">
+  <defs>
+    <!-- Ping4u Titanium Flame Wordmark Gradient -->
+    <linearGradient id="wm-titanium" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF8533"/>
+      <stop offset="60%" stop-color="#FF5E1A"/>
+      <stop offset="100%" stop-color="#E04809"/>
+    </linearGradient>
+
+    <!-- Embedded PingTodo App Icon Gradients -->
+    <clipPath id="lockup-squircle">
+      <path d="M 340 100 H 684 C 859.2 100 924 164.8 924 340 V 684 C 924 859.2 859.2 924 684 924 H 340 C 164.8 924 100 859.2 100 684 V 340 C 100 164.8 164.8 100 340 100 Z"/>
+    </clipPath>
+    <linearGradient id="lockup-bg" x1="180" y1="100" x2="844" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#181F36"/>
+      <stop offset="46%" stop-color="#0E1220"/>
+      <stop offset="100%" stop-color="#070913"/>
+    </linearGradient>
+    <radialGradient id="lockup-ember" cx="707.5" cy="327.8" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF7A33" stop-opacity="0.30"/>
+      <stop offset="38%" stop-color="#FF5E1A" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#070913" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lockup-flame" x1="496" y1="260" x2="496" y2="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF8533"/>
+      <stop offset="55%" stop-color="#FF5E1A"/>
+      <stop offset="100%" stop-color="#E04809"/>
+    </linearGradient>
+    <linearGradient id="lockup-rim-light" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="35%" stop-color="#2B3658" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#070913" stop-opacity="0.90"/>
+    </linearGradient>
+  </defs>
+
+  <!-- PingTodo App Icon Mark (122x122 visual squircle, vertically centered) -->
+  <g transform="translate(8, 3) scale(0.1484375)">
+    <path d="M 340 100 H 684 C 859.2 100 924 164.8 924 340 V 684 C 924 859.2 859.2 924 684 924 H 340 C 164.8 924 100 859.2 100 684 V 340 C 100 164.8 164.8 100 340 100 Z"
+          fill="url(#lockup-bg)"/>
+    <g clip-path="url(#lockup-squircle)">
+      <rect x="100" y="100" width="824" height="824" fill="url(#lockup-ember)"/>
+      <circle cx="496" cy="532" r="294" stroke="#1F2742" stroke-width="5" stroke-opacity="0.8"/>
+      <path d="M 475.5 238.7 A 294 294 0 0 1 629.5 270.0" stroke="#FF7A33" stroke-width="26" stroke-linecap="round" stroke-opacity="0.72"/>
+      <path d="M 762.5 407.8 A 294 294 0 0 1 783.6 593.1" stroke="#FF7A33" stroke-width="26" stroke-linecap="round" stroke-opacity="0.72"/>
+      <path d="M 702.7 476.6 A 214 214 0 1 1 579.6 335.0" stroke="url(#lockup-flame)" stroke-width="50" stroke-linecap="round"/>
+      <circle cx="707.5" cy="327.8" r="62" stroke="#FF8533" stroke-width="10" stroke-opacity="0.50"/>
+      <circle cx="707.5" cy="327.8" r="40" fill="url(#lockup-flame)"/>
+      <path d="M 384 532 L 464 612 L 648 424" stroke="#FAFAF8" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <path d="M 340 103 H 684 C 857.5 103 921 166.5 921 340 V 684 C 921 857.5 857.5 921 684 921 H 340 C 166.5 921 103 857.5 103 684 V 340 C 103 166.5 166.5 103 340 103 Z"
+          stroke="url(#lockup-rim-light)" stroke-width="8" fill="none"/>
+  </g>
+
+  <!-- PingTodo Custom Geometric Wordmark (Light BG: Midnight Obsidian #070913 + Titanium Flame) -->
+  <g transform="translate(146, 0)">
+    <!-- P (Ping4u family glyph) -->
+    <path d="M28 112V30H64C83 30 95 40 95 57C95 74 83 84 64 84H47V112H28ZM47 68H62C71 68 76 64 76 57C76 50 71 46 62 46H47V68Z" fill="#070913"/>
+    <!-- i (stem + signature Titanium Orange signal dot) -->
+    <circle cx="116" cy="34" r="10.5" fill="url(#wm-titanium)"/>
+    <rect x="106.5" y="52" width="19" height="60" rx="2" fill="#070913"/>
+    <!-- n (Ping4u family glyph) -->
+    <path d="M140 112V52H158V61C163 54 171 50 181 50C196 50 206 60 206 77V112H187V80C187 70 182 65 174 65C165 65 159 71 159 81V112H140Z" fill="#070913"/>
+    <!-- g (upper bowl + detached signature Titanium Flame flow arc) -->
+    <path d="M251 50C261 50 269 54 274 61V52H292V108H274V100C269 107 261 111 251 111C233 111 220 98 220 80.5C220 63 233 50 251 50ZM256 65C245 65 239 71.5 239 80.5C239 89.5 245 96 256 96C267 96 274 89.5 274 80.5C274 71.5 267 65 256 65Z" fill="#070913"/>
+    <path d="M220 120 C226 138, 248 145, 269 136 C281 131, 289 120, 292 110 L274 110 C271 118, 264 123, 254 124 C244 125, 237 122, 234 118 Z" fill="url(#wm-titanium)"/>
+    <!-- T (matching Ping4u geometric metrics) -->
+    <path d="M308 30H374V46H350.5V112H331.5V46H308V30Z" fill="#070913"/>
+    <!-- o -->
+    <path fill-rule="evenodd" d="M409 50C428.3 50 444 64.1 444 81.5C444 98.9 428.3 113 409 113C389.7 113 374 98.9 374 81.5C374 64.1 389.7 50 409 50ZM409 65.5C399.9 65.5 392.5 72.7 392.5 81.5C392.5 90.3 399.9 97.5 409 97.5C418.1 97.5 425.5 90.3 425.5 81.5C425.5 72.7 418.1 65.5 409 65.5Z" fill="#070913"/>
+    <!-- d -->
+    <path fill-rule="evenodd" d="M487 50C497 50 505 54 510 61V30H528V112H510V102C505 109 497 113 487 113C469 113 456 99.5 456 81.5C456 63.5 469 50 487 50ZM492 65.5C481 65.5 475 72.5 475 81.5C475 90.5 481 97.5 492 97.5C503 97.5 510 90.5 510 81.5C510 72.5 503 65.5 492 65.5Z" fill="#070913"/>
+    <!-- o -->
+    <path fill-rule="evenodd" d="M577 50C596.3 50 612 64.1 612 81.5C612 98.9 596.3 113 577 113C557.7 113 542 98.9 542 81.5C542 64.1 557.7 50 577 50ZM577 65.5C567.9 65.5 560.5 72.7 560.5 81.5C560.5 90.3 567.9 97.5 577 97.5C586.1 97.5 593.5 90.3 593.5 81.5C593.5 72.7 586.1 65.5 577 65.5Z" fill="#070913"/>
+  </g>
+</svg>

@@ -1,0 +1,415 @@
+@import "tailwindcss";
+
+/*
+ * Apple macOS 26 (Tahoe / Liquid Glass) & Sequoia Human Interface Guidelines
+ * Unified Overlay Titlebar, Specular Glass Pills, Native Full-Bleed Split View
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Dark Mode (macOS Dark Vibrancy) */
+  --mac-window-bg: #1c1c1e;
+  --mac-sidebar-bg: #232326;
+  --mac-canvas-bg: #1c1c1e;
+  --mac-toolbar-bg: rgba(34, 34, 38, 0.78);
+  --mac-card-bg: #28282c;
+  --mac-card-hover: #303036;
+  --mac-recessed-bg: rgba(255, 255, 255, 0.065);
+  --mac-control-bg: rgba(255, 255, 255, 0.075);
+  --mac-control-hover: rgba(255, 255, 255, 0.12);
+  --mac-glass-pill: rgba(255, 255, 255, 0.09);
+  --mac-glass-pill-hover: rgba(255, 255, 255, 0.14);
+  --mac-specular: rgba(255, 255, 255, 0.16);
+  --mac-segment-track: rgba(255, 255, 255, 0.09);
+  --mac-segment-active: #3c3c42;
+  --mac-segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
+  --mac-separator: rgba(255, 255, 255, 0.085);
+  --mac-separator-strong: rgba(255, 255, 255, 0.16);
+
+  --mac-label: rgba(255, 255, 255, 0.92);
+  --mac-secondary: rgba(255, 255, 255, 0.62);
+  --mac-tertiary: rgba(255, 255, 255, 0.38);
+
+  --mac-accent: #0a84ff;
+  --mac-accent-soft: rgba(10, 132, 255, 0.17);
+  --mac-red: #ff5a52;
+  --mac-red-soft: rgba(255, 69, 58, 0.16);
+  --mac-orange: #ffb340;
+  --mac-orange-soft: rgba(255, 159, 10, 0.16);
+  --mac-green: #32d74b;
+  --mac-green-soft: rgba(48, 209, 88, 0.15);
+  --mac-teal: #40c8e0;
+  --mac-teal-soft: rgba(64, 200, 224, 0.15);
+  --mac-cyan: #64d2ff;
+  --mac-cyan-soft: rgba(100, 210, 255, 0.15);
+  --mac-indigo: #8e8cff;
+  --mac-indigo-soft: rgba(125, 122, 255, 0.16);
+  --mac-purple: #da8fff;
+  --mac-purple-soft: rgba(191, 90, 242, 0.16);
+  --mac-pink: #ff6482;
+  --mac-pink-soft: rgba(255, 55, 95, 0.16);
+  --mac-mint: #63e6be;
+  --mac-mint-soft: rgba(99, 230, 190, 0.14);
+
+  /* Aliases for modals & drawers */
+  --sc-bg-primary: var(--mac-window-bg);
+  --sc-bg-elevated: var(--mac-sidebar-bg);
+  --sc-bg-card: var(--mac-card-bg);
+  --sc-bg-hover: var(--mac-card-hover);
+  --sc-border: var(--mac-separator);
+  --sc-border-strong: var(--mac-separator-strong);
+  --sc-text-primary: var(--mac-label);
+  --sc-text-secondary: var(--mac-secondary);
+  --sc-text-muted: var(--mac-tertiary);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    /* Light Mode (macOS Tahoe / Sequoia Light Vibrancy) */
+    --mac-window-bg: #ffffff;
+    --mac-sidebar-bg: #f5f5f7;
+    --mac-canvas-bg: #ffffff;
+    --mac-toolbar-bg: rgba(250, 250, 252, 0.82);
+    --mac-card-bg: #ffffff;
+    --mac-card-hover: #f2f2f7;
+    --mac-recessed-bg: rgba(118, 118, 128, 0.08);
+    --mac-control-bg: rgba(118, 118, 128, 0.09);
+    --mac-control-hover: rgba(118, 118, 128, 0.14);
+    --mac-glass-pill: rgba(255, 255, 255, 0.86);
+    --mac-glass-pill-hover: #ffffff;
+    --mac-specular: rgba(255, 255, 255, 0.95);
+    --mac-segment-track: rgba(118, 118, 128, 0.11);
+    --mac-segment-active: #ffffff;
+    --mac-segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    --mac-separator: rgba(0, 0, 0, 0.075);
+    --mac-separator-strong: rgba(0, 0, 0, 0.13);
+
+    --mac-label: #1d1d1f;
+    --mac-secondary: #636366;
+    --mac-tertiary: #8e8e93;
+
+    --mac-accent: #007aff;
+    --mac-accent-soft: rgba(0, 122, 255, 0.1);
+    --mac-red: #d70015;
+    --mac-red-soft: rgba(255, 59, 48, 0.1);
+    --mac-orange: #c93400;
+    --mac-orange-soft: rgba(255, 149, 0, 0.12);
+    --mac-green: #248a3d;
+    --mac-green-soft: rgba(52, 199, 89, 0.11);
+    --mac-teal: #0071a4;
+    --mac-teal-soft: rgba(48, 176, 199, 0.12);
+    --mac-cyan: #0071a4;
+    --mac-cyan-soft: rgba(50, 173, 230, 0.12);
+    --mac-indigo: #3634a3;
+    --mac-indigo-soft: rgba(88, 86, 214, 0.11);
+    --mac-purple: #8944ab;
+    --mac-purple-soft: rgba(175, 82, 222, 0.11);
+    --mac-pink: #d30f45;
+    --mac-pink-soft: rgba(255, 45, 85, 0.1);
+    --mac-mint: #0c8599;
+    --mac-mint-soft: rgba(0, 199, 190, 0.12);
+
+    --sc-bg-primary: var(--mac-window-bg);
+    --sc-bg-elevated: var(--mac-sidebar-bg);
+    --sc-bg-card: var(--mac-card-bg);
+    --sc-bg-hover: var(--mac-card-hover);
+    --sc-border: var(--mac-separator);
+    --sc-border-strong: var(--mac-separator-strong);
+    --sc-text-primary: var(--mac-label);
+    --sc-text-secondary: var(--mac-secondary);
+    --sc-text-muted: var(--mac-tertiary);
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--mac-canvas-bg);
+  color: var(--mac-label);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "PingFang SC", "Hiragino Sans GB", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  overflow: hidden;
+}
+
+input,
+textarea,
+code,
+pre {
+  user-select: text;
+}
+
+.font-mono-code {
+  font-family:
+    "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified macOS Translucent Vibrancy Toolbar */
+.apple-glass-toolbar {
+  background-color: var(--mac-toolbar-bg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-bottom: 0.5px solid var(--mac-separator);
+}
+
+/* Liquid Glass Capsule Button */
+.apple-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  background-color: var(--mac-glass-pill);
+  color: var(--mac-label);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  box-shadow:
+    inset 0 0.5px 0 var(--mac-specular),
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 0 0 0.5px var(--mac-separator-strong);
+  transition:
+    background-color 140ms ease,
+    transform 100ms ease,
+    box-shadow 140ms ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.apple-glass-pill:hover {
+  background-color: var(--mac-glass-pill-hover);
+}
+
+.apple-glass-pill:active {
+  transform: scale(0.975);
+}
+
+/* Native macOS Capsule Segmented Control */
+.mac-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 2.5px;
+  border-radius: 9999px;
+  background-color: var(--mac-segment-track);
+  gap: 1px;
+}
+
+.mac-segment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--mac-secondary);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mac-segment-btn:hover {
+  color: var(--mac-label);
+}
+
+.mac-segment-btn[data-active="true"] {
+  background-color: var(--mac-segment-active);
+  color: var(--mac-label);
+  box-shadow: var(--mac-segment-shadow);
+}
+
+/* Native macOS Standard & Primary Push Buttons */
+.mac-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background-color: var(--mac-glass-pill);
+  color: var(--mac-label);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow:
+    inset 0 0.5px 0 var(--mac-specular),
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 0 0 0.5px var(--mac-separator-strong);
+  transition: background-color 130ms ease, transform 100ms ease;
+  cursor: pointer;
+}
+
+.mac-btn:hover {
+  background-color: var(--mac-glass-pill-hover);
+}
+
+.mac-btn:active {
+  transform: scale(0.98);
+}
+
+.mac-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 13px;
+  border-radius: 9999px;
+  background-color: var(--mac-accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.3),
+    0 1px 3px rgba(0, 122, 255, 0.25);
+  transition: filter 130ms ease, transform 100ms ease;
+  cursor: pointer;
+}
+
+.mac-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.mac-btn-primary:active {
+  transform: scale(0.98);
+}
+
+/* Ultra-thin macOS overlay scrollbars */
+.sc-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(142, 142, 147, 0.26) transparent;
+}
+
+.sc-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.sc-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sc-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(142, 142, 147, 0.25);
+  border-radius: 9999px;
+}
+
+.sc-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(142, 142, 147, 0.45);
+}
+
+/* 250ms subtle Apple-green shimmer triggered on CLI / UI todo completion */
+@keyframes sidecar-shimmer-sweep {
+  0% {
+    background-position: -180% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+
+@keyframes sidecar-check-pop {
+  0% {
+    transform: scale(0.76);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-shimmer-row {
+  background-image: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(52, 199, 89, 0.14) 50%,
+    transparent 80%
+  );
+  background-size: 220% 100%;
+  animation: sidecar-shimmer-sweep 250ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-check-pop {
+  animation: sidecar-check-pop 250ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sidecar-pulse-ring {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.38;
+  }
+}
+
+.animate-doing-dot {
+  animation: sidecar-pulse-ring 2s ease-in-out infinite;
+}
+
+html.is-popover,
+html.is-popover body,
+html.is-popover #root {
+  background-color: transparent !important;
+}
+
+.sc-scroll-clean {
+  scrollbar-width: none;
+}
+
+.sc-scroll-clean::-webkit-scrollbar {
+  display: none;
+}
+
+/* Zero-CLS fixed-height worktree card constraint for compact popover */
+.worktree-card-fixed {
+  height: 72px;
+  min-height: 72px;
+  max-height: 72px;
+  contain: layout style;
+}
+
+/* Smooth macOS Liquid Glass right-side Progress Drawer slide-in */
+@keyframes sidecar-drawer-slide-in {
+  from {
+    opacity: 0.5;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-slide-in {
+  animation: sidecar-drawer-slide-in 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Native macOS Liquid Glass popover menu */
+.apple-glass-menu {
+  background-color: var(--mac-sidebar-bg);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow:
+    inset 0 0.5px 0 var(--mac-specular),
+    0 0 0 0.5px var(--mac-separator-strong),
+    0 12px 32px rgba(0, 0, 0, 0.28);
+}

@@ -1,0 +1,19 @@
+[package]
+name = "tb-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Embedded single-binary atomic CLI (pingtodo) for PingTodo"
+
+[[bin]]
+name = "pingtodo"
+path = "src/main.rs"
+
+[dependencies]
+sidecar-core.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

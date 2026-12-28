@@ -1,0 +1,34 @@
+# Rust / Cargo
+/target
+**/*.rs.bk
+
+# Node / Frontend
+/node_modules
+/dist
+/dist-ssr
+*.local
+.vite
+
+# Tauri & macOS release packaging
+/src-tauri/target
+/src-tauri/gen/schemas
+/dist-release/
+*.dmg
+*.app/
+
+# OS / Editor
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# PingTodo local runtime artifacts
+*.pingtodo.bak
+.pingtodo.write.lock
+*.sidecar.bak
+.sidecar.write.lock
+*.tmp.*
