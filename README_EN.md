@@ -8,8 +8,9 @@
 <h1 align="center">PingTodo</h1>
 
 <p align="center">
-  <strong>Local-first macOS Todo &amp; Live Multi-Agent Cockpit for AI Coding Workflows</strong><br>
-  Native Rust + Tauri v2 (<code>~5 MB</code>) · Pure Markdown Truth · Waiting-on-You Delivery Inbox · Multi-Worktree Radar · 100% MIT
+  <strong>Stop losing your focus across parallel AI coding sessions.</strong><br>
+  A <code>5.3 MB</code> native macOS sidecar cockpit built to fight <b>attention dilution</b> when running multiple AI agents.<br>
+  Pure Daily Markdown · Waiting-on-You Delivery Inbox · 1-Click Return to Origin Session · Collapsible Multi-Worktree Radar
 </p>
 
 <p align="center">
@@ -21,12 +22,25 @@
 </p>
 
 <p align="center">
+  <a href="#why-pingtodo-fighting-attention-dilution">Why PingTodo</a> ·
+  <a href="#four-real-world-scenarios">Real Scenarios</a> ·
   <a href="#quick-install-macos">Quick Install</a> ·
-  <a href="#what-it-solves">Highlights</a> ·
+  <a href="#native-6-agent-support-matrix">6 Supported Agents</a> ·
   <a href="#cli--architecture">CLI &amp; Architecture</a> ·
-  <a href="#ping4u-open-source-family">Ping4U Family</a> ·
   <a href="README.md">中文文档</a>
 </p>
+
+---
+
+## Why PingTodo: Fighting Attention Dilution
+
+When you run 4–5 parallel AI coding agents at once — Antigravity drafting a spec, Claude Code refactoring a service, Codex running fixes, DSH or OpenCode debugging another repo — the real bottleneck is no longer code generation. It is **attention dilution**:
+
+- **Compulsive `⌘Tab` babysitting**: Constantly flipping between windows every two minutes to check which agent finished or got stuck waiting for input.
+- **Context amnesia**: Coming back to a todo item hours later, unable to remember which app or conversation thread owns it, and wasting minutes rebuilding context in a blank chat.
+- **End-of-day Git anxiety**: Wondering which hidden worktree (`.claude/worktrees/`, `.codex/worktrees/`, `.dsh/worktrees/`, `.opencode/worktrees/`) still has uncommitted edits or unpushed commits.
+
+**PingTodo is a non-intrusive macOS sidecar designed to pull your attention back into one calm surface.** Keep using the terminals and IDEs you already love — PingTodo stays quietly in your menu bar, collects only the signals that need your decision, and folds everything else out of the way.
 
 ---
 
@@ -61,6 +75,24 @@
 
 ---
 
+## Four Real-World Scenarios
+
+### 1. Dispatch 4 parallel agents — stop babysitting them every 2 minutes
+Hand work off to Antigravity, Claude Code, Codex, DSH, or OpenCode and stay focused on what is right in front of you. Whenever a background turn finishes a deliverable or stalls waiting for your decision, it lands in the right-hand **Waiting-on-You Inbox** with its detected `@repo` badge and key takeaway — never interrupting you with noisy popups and never polluting your formal todo list. Batch-review on your own schedule: jump back, promote to todo, or dismiss.
+
+### 2. Pick up a task hours later and return to the exact origin thread in 1 click
+Instead of hunting across five chat sidebars to remember where you discussed a bug, PingTodo traces each todo back to the local conversation that worked on it (strictly scoped to agents you authorized). Click **Return to Session** to resume directly (`claude --resume`, `codex resume`, `opencode --session`, or focus Antigravity / DSH) instead of spawning a blank chat.
+
+### 3. Code, product, ops alerts, and launches — unified in one plain Markdown file
+Solo builders do not just ship code; they triage production alerts, track launches, and write notes in the same hour. Everything lives in a clean daily `todo-YYYY-MM-DD.md` (with `04:00` AM rollover and gentle 3-day carryover triage) using lossless single-line patching so Obsidian and VS Code stay in millisecond sync without ever breaking your formatting. Optional daily ops alerts surface cleanly on the side and promote to `P0` in one click.
+
+### 4. Close your laptop in 10 seconds knowing zero worktrees were left dirty
+Hidden agent worktrees stay collapsed in a compact traffic-light footer all day so they never steal visual space. Before wrapping up, expand **Abnormal Only** (hardened read-only Git probe, zero `.git/index.lock` contention) to verify every repo is clean and pushed, then click **Ship Log** to copy a deterministic summary of today's completed tasks and real cross-repo commits.
+
+> Need a 2-second capture without leaving your editor? Hit `⌥⇧T` for the menu bar popover, or spin up a same-Wi-Fi read-only QR dashboard on a spare phone/iPad at the corner of your desk.
+
+---
+
 ## Quick Install (macOS)
 
 1. Download `PingTodo-v0.1.0-arm64.dmg` (`5.3 MB`) from **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)**.
@@ -71,21 +103,11 @@
 xattr -cr /Applications/PingTodo.app
 ```
 
-4. Open **PingTodo** — you can try the isolated **Demo Mode** in 5 seconds without touching any real repo or file, or connect **Antigravity / Claude Code / Codex / Cursor / DSH / OpenCode** in one click.
+4. Open **PingTodo** — try the isolated **Demo Mode** in 5 seconds without touching any real repo, or connect **Antigravity / Claude Code / Codex / Cursor / DSH / OpenCode** in one click (automatic `.pingtodo.bak` backups before any config edit).
 
 ---
 
-## What It Solves
-
-When you run multiple **Antigravity, Claude Code, Codex, Cursor, DSH, and OpenCode** sessions across several repositories and Git worktrees, the real bottleneck is keeping human oversight without breaking flow:
-
-- **No hijacked terminals or SQLite lock-in**: Keep using your favorite terminal and editor. Every task lives in a clean daily `todo-YYYY-MM-DD.md` file with lossless single-line patching that preserves all your notes, headings, and blank lines.
-- **Waiting-on-You Delivery Inbox**: Completed AI turns and local artifacts surface in a dedicated review inbox with automatic `@repo` detection — zero noise dumped into your daily todo list.
-- **Return to Origin Session**: Automatically traces which historical conversation created or worked on a task and takes you back to that thread instead of spawning a blank chat.
-- **Collapsible Multi-Worktree Git Radar**: Hardened read-only probe (`--no-optional-locks`, `core.fsmonitor=false`, 3s timeout) watches main repos and hidden `.claude/worktrees/`, `.codex/worktrees/`, `.cursor/worktrees/`, `.dsh/worktrees/`, and `.opencode/worktrees/` without fighting agents for `.git/index.lock`.
-- **Solo Builder Essentials**: Global menu bar popover (`⌥⇧T`), 04:00 AM logical day rollover with 3-day carryover triage, one-click same-Wi-Fi mobile read-only QR dashboard, optional daily ops alert bar, and instant deterministic evening Ship Log.
-
-### Native 6-Agent Support Matrix
+## Native 6-Agent Support Matrix
 
 | Tool | 1-Click Official Connect (Lossless Backup) | Waiting-on-You Inbox | Return to Origin Session | Hidden Worktrees |
 | :--- | :--- | :--- | :--- | :---: |
