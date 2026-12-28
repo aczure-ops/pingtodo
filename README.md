@@ -1,169 +1,188 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/pingtodo-logo-dark.svg">
-    <img src="assets/pingtodo-logo-light.svg" alt="PingTodo" width="240">
+    <img src="assets/pingtodo-logo-light.svg" alt="PingTodo" width="220">
   </picture>
 </p>
 
 <h1 align="center">PingTodo</h1>
 
 <p align="center">
-  <strong>面向 macOS 开发者的本地优先 Markdown Todo + 多 Agent 实时交付与多 Worktree 态势控制台</strong><br>
-  Rust + Tauri v2 原生构建 · 体积 <code>&lt; 5 MB</code> · 零云端登录 · 零 SQLite 锁定 · 100% MIT 开源
+  <strong>给多开 AI 编程工具的 macOS 实时待办工作台</strong><br>
+  一个 <code>5 MB</code> 本地原生小工具，管住你的 <b>Antigravity · Claude Code · Codex · Cursor</b> 交付验收、多仓库进度与每日 Markdown 清单
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=flat-square" alt="MIT License"></a>
-  <a href="https://github.com/aczure-ops/pingtodo/releases"><img src="https://img.shields.io/badge/macOS-13%2B_Apple_Silicon-111827?style=flat-square&logo=apple" alt="macOS 13+"></a>
-  <a href="Cargo.toml"><img src="https://img.shields.io/badge/Stack-Rust_%2B_Tauri_v2-DEA584?style=flat-square" alt="Rust + Tauri v2"></a>
-  <img src="https://img.shields.io/badge/Data-Pure_GFM_Markdown-0EA5E9?style=flat-square" alt="Pure GFM Markdown">
-  <img src="https://img.shields.io/badge/Telemetry-Zero_Cloud_Login-6366F1?style=flat-square" alt="Zero Cloud Login">
+  <a href="https://github.com/aczure-ops/pingtodo/releases"><img src="https://img.shields.io/badge/下载_macOS_安装包-v0.1.0_(.dmg)-FF5E1A?style=flat-square&logo=apple&logoColor=white" alt="下载 macOS .dmg"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/开源协议-MIT-2EA043?style=flat-square" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/技术栈-Rust_%2B_Tauri_v2-111827?style=flat-square" alt="Rust + Tauri v2">
+  <img src="https://img.shields.io/badge/数据格式-纯本地_Markdown-0EA5E9?style=flat-square" alt="Pure Markdown">
+  <img src="https://img.shields.io/badge/隐私-免登录_·_零上传-6366F1?style=flat-square" alt="Zero Cloud Login">
 </p>
 
 <p align="center">
-  <a href="https://github.com/aczure-ops/pingtodo/releases">下载 macOS 安装包 (.dmg)</a> ·
-  <a href="#快速安装与构建">从源码构建</a> ·
-  <a href="#pingtodo-cli-命令速查">CLI 速查</a> ·
-  <a href="#ping4u-开源生态与社区致谢">Ping4U 生态</a> ·
+  <a href="#30-秒安装上手">30 秒安装上手</a> ·
+  <a href="#它到底解决什么痛点">核心亮点</a> ·
+  <a href="#命令行与架构说明">CLI 与架构</a> ·
+  <a href="#ping4u-开源家族">Ping4U 家族</a> ·
   <a href="README_EN.md">English</a>
 </p>
 
 ---
 
-## 为什么做 PingTodo？
+## 界面预览
 
-当你同时驱动 **Antigravity、Claude Code、Codex、Cursor** 在多个仓库与 Git Worktree 并行干活时，最常见的问题不是“模型写不出来”，而是：
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshot-cockpit-dark.png">
+    <img src="assets/screenshot-cockpit-light.png" alt="PingTodo macOS 主控制台：左侧按分类/项目/优先级组织的本地 Markdown 待办，右侧待你验收收件箱、运营日报提醒与可折叠多仓库状态栏" width="100%">
+  </picture>
+</p>
 
-- 终端与 IDE 窗口开了一排，某个 Agent 跑完交付了文档或代码，却被埋在后台半天没验收；
-- 隐藏在 `.claude/worktrees/`、`.codex/worktrees/` 里的工作树改了代码忘了 Commit、提交了忘了 Push，或者残留了孤儿 Worktree；
-- 传统任务看板强绑云端账号或私有数据库（SQLite / 多文件碎片），无法用 Obsidian / VS Code 直接编辑，还动辄要求接管你的终端 PTY。
+<details>
+<summary><b>展开查看更多界面：菜单栏悬浮小窗（⌥⇧T 秒开）· 浅色 / 深色原生双模式</b></summary>
 
-**PingTodo 坚持「轻量旁路（Sidecar）+ 本地纯文本主权」**：不劫持你的终端、不托管你的 Agent 进程、不上传任何源码或笔记，把多 Agent 交付收件箱、多 Worktree 只读雷达与按日单文件 Markdown Todo 收敛进一个常驻 macOS 菜单栏的原生 Liquid Glass 工作台。
+<br>
 
----
+<table>
+  <tr>
+    <td width="38%" align="center" valign="top">
+      <b>菜单栏悬浮小窗（全局快捷键 <code>⌥⇧T</code>）</b><br><br>
+      <img src="assets/screenshot-popover.png" alt="PingTodo macOS 菜单栏悬浮小窗" width="320">
+    </td>
+    <td width="62%" align="center" valign="top">
+      <b>macOS 浅色模式主控制台（自动跟随系统明暗）</b><br><br>
+      <img src="assets/screenshot-cockpit-light.png" alt="PingTodo macOS 浅色模式主控制台" width="100%">
+    </td>
+  </tr>
+</table>
 
-## 核心特性（v0.1.0）
-
-### 1. 按日单文件标准 GFM Markdown（行级无损读写）
-- **纯文本唯一真源**：所有待办直接落盘为 `<notes_dir>/todo-YYYY-MM-DD.md`（配合冷冻归档池 `icebox.md`），零 SQLite、零云端同步锁，随时可用 Obsidian、VS Code 或任意编辑器手改。
-- **行级原地无损补丁（In-place Line Patch）**：勾选、标为进行中或绑定 Commit 时仅精确替换对应单行，配合同目录 `.tmp` + `fsync` + 原子 `rename` 与 SHA-256 自写防回环校验，**100% 保留你手写的标题、自由段落、表格、注释与空行**。
-- **凌晨 `04:00` 逻辑日切分 + 3 日断舍离**：默认将 `00:00–03:59` 的深夜工作归入前一日切片，不打断熬夜心流；连续结转满 3 天的待办自动进入「断舍离待决区」，引导拆解子步骤、移入 `icebox.md` 或果断划掉。
-
-### 2. 一键接入主流 Coding Agent（MCP + Hooks）
-- 内置官方协议一键接入面板，原生支持 **Antigravity**、**Claude Code**、**Codex** 与 **Cursor**：
-  - 自动注册标准 JSON-RPC 2.0 stdio **MCP Server**（`pingtodo mcp`）与 fail-open 生命周期 **Hooks**（`pingtodo hook`）；
-  - 修改任何用户配置文件前自动备份为 `.pingtodo.bak` 并原子写入，支持随时一键干净断开；
-  - `pingtodo init` 幂等注入项目级 `AGENTS.md` 协作约定；若仓库已存在 `CLAUDE.md`，自动在其首部无损注入 `@AGENTS.md` 桥接，避免 Claude Code 忽略同级 `AGENTS.md`。
-
-### 3. 「待你验收（Waiting on You）」交付收件箱
-- 自动汇聚后台已完成的 AI 回合与本地交付物（Antigravity 产物、Codex 近期会话、Agent Stop Hook 产出），带 `@repo` 仓库徽标、相对等待时长与精简摘要。
-- **零污染 `todo.md`**：交付物先进入独立收件箱，由你一键选择 **「去看看 / 已处理 / 转入待办」**，绝不往你的每日待办列表里倾倒噪音。
-
-### 4. 一键回到原会话（「哪儿来的回哪儿去」）
-- 纯只读扫描 Antigravity、Codex、Claude Code 的本地历史会话索引，自动为待办与交付物追溯来源会话。
-- 点击处理时直接聚焦并回到**对应的原始对话上下文**，而不是盲目新建一个空白聊天窗口。
-
-### 5. 可折叠多 Worktree Git 态势雷达（硬化只读探针）
-- **零抢锁、零 RCE 风险**：所有后台探测强制使用 `git --no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null` 并设 `3s` 硬超时，绝不与并行 Agent 抢 `.git/index.lock`，绝不执行任何 Git 写操作或恶意仓库 Hook。
-- **跨工具全穿透**：自动识别主仓库、`.claude/worktrees/`、`.codex/worktrees/`、`.vibe-kanban-workspaces/` 与外部 Linked Worktree，实时暴露脏文件（Dirty）、未推送提交（Unpushed）、Detached HEAD 与孤儿 Worktree；超过 7 天无变动的旧分支自动折叠减噪。
-
-### 6. Apple macOS Liquid Glass 界面 · 菜单栏常驻 · `--demo` 沙盒 · 同 Wi-Fi 手机看盘
-- **Apple macOS Liquid Glass 视觉语言**：原生半透毛玻璃桌面主控制台 + 顶部菜单栏红绿灯状态胶囊 + 全局快捷键 `⌥⇧T`（`Alt+Shift+T`）秒呼出迷你悬浮窗。
-- **`--demo` 隔离沙盒**：零配置体验完整多 Agent、多 Worktree 与待办流转，不触碰真实配置与仓库。
-- **同局域网手机只读监工（`--lan`）**：生成带一次性随机 Token 与自动过期时间（TTL）的局域网二维码，手机扫码即可在同 Wi-Fi 下实时只读查看任务与仓库状态，自动脱敏本机 `$HOME` 路径。
-
-### 7. 可选每日运营日报栏 & 晚间确定性 Ship Log
-- **每日运营日报栏**：100% 只读监听 `<notes_dir>/YYYY-MM-DD.md` 或 `ops-daily.md` 中的 `[!CRITICAL]` / `[!WARNING]` 告警与大盘灯号，支持一键将线上异常提升为今日 `P0` 待办；文件不存在时自动隐藏（零占位）。
-- **晚间 Ship Log**：按 `[当日 04:00, 次日 04:00)` 逻辑日窗口纯本地确定性聚合跨仓 Git Commits 与已完成待办，1 秒生成可直接复用的日报 / Build-in-Public 摘要，零云端 API Token 消耗。
-- **开放式 AES-256-GCM 加密快照 Webhook**（默认关闭）：可按需将本地端到端加密后的只读状态快照推送至你自建的 HTTPS 端点。
+</details>
 
 ---
 
-## 快速安装与构建
+## 30 秒安装上手（macOS Apple Silicon）
 
-### 方式一：下载 GitHub Releases 预编译 `.dmg`（推荐）
+1. 前往 **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)** 下载 `PingTodo-v0.1.0-arm64.dmg`（仅 `5.2 MB`）。
+2. 双击打开 `.dmg`，把 **`PingTodo.app`** 拖进 **`Applications`**（应用程序）。
+3. **首次打开防拦截**（目前为开源自签版，尚未走 Apple 付费公证，若系统提示“无法验证开发者”或“已损坏”，在终端粘贴执行一次即可）：
 
-1. 前往 **[Releases 页面](https://github.com/aczure-ops/pingtodo/releases)** 下载最新版 `PingTodo-v0.1.0-arm64.dmg`（可结合 `SHA256SUMS.txt` 校验完整性）。
-2. 双击打开 `.dmg`，将 **`PingTodo.app`** 拖入 **`Applications`** 文件夹。
-3. 首次启动打开 PingTodo，按照引导一键连接已安装的 Coding Agent 并安装 `pingtodo` CLI（或手动执行下方软链命令）。
+```bash
+xattr -cr /Applications/PingTodo.app
+```
 
-> [!NOTE]
-> 社区开源预编译版默认使用 macOS Ad-hoc 签名（未经过 Apple Developer 付费公证）。若首次打开时 macOS Gatekeeper 提示无法验证开发者，请在终端执行一次：
-> ```bash
-> xattr -cr /Applications/PingTodo.app
-> ```
-> 如需将内置 CLI 加入命令行环境（若尚未通过应用内一键安装）：
-> ```bash
-> mkdir -p ~/.local/bin
-> ln -sfn /Applications/PingTodo.app/Contents/MacOS/pingtodo ~/.local/bin/pingtodo
-> ```
+4. 双击打开 **PingTodo**：
+   - **想直接看真实效果**：在引导页一键切入 **演示模式**，5 秒体验完整工作台，不碰你本机任何文件；
+   - **正式接入自己项目**：选中你的代码目录与笔记目录，点一下授权已安装的 **Antigravity / Claude Code / Codex / Cursor** 即可无感同步。
 
-### 方式二：从源码本地一键构建并安装（Apple Silicon macOS）
+> Intel Mac 或想从源码自己编？见下方 [从源码构建](#从源码构建)。
 
-前置依赖：**macOS 13+**、**Rust 1.78+**（`rustup`）、**Node.js 20+**（`npm`）及系统自带 `/usr/bin/codesign` 与 `/usr/bin/hdiutil`。
+---
+
+## 它到底解决什么痛点？
+
+当你同时开着 **Antigravity、Claude Code、Codex、Cursor** 并行推进几个项目时，最让人头疼的早就不是“AI 写不出来”，而是：
+
+- **后台跑完忘了验收**：开了一排窗口，哪个会话刚改完代码、哪个产出文档在等你拍板，根本顾不过来；
+- **到处找刚才那个会话**：待办写着“修 XX 告警”，想继续聊却找不到原来在哪个窗口聊的，只能硬着头皮重开新对话；
+- **隐藏 Worktree 漏交漏推**：`.claude/worktrees/`、`.codex/worktrees/` 里改了一堆文件忘了 Commit，或者提交完忘了 Push；
+- **不想再被重型看板绑架**：很多工具要你登录云端账号、把数据锁进 SQLite、甚至强行接管你的终端——我们只想要一份 **Obsidian / VS Code 都能直接打开改的纯文本 Markdown**。
+
+**PingTodo 做的是「不打扰的旁路副驾」**：你照常在自己习惯的软件里用任何 AI，PingTodo 安静常驻在 macOS 菜单栏，把 **待办清单 + AI 完工验收 + 多仓库红绿灯** 收在一屏里。
+
+---
+
+## 核心亮点
+
+### 1. 真正的纯本地单文件 Markdown（零锁定、零格式破坏）
+- 每天自动对应一份干净的标准 Markdown 文件（`todo-YYYY-MM-DD.md`），你在 PingTodo 里打勾、记笔记，或者在 Obsidian / VS Code 里直接编辑，两边毫秒级双向同步。
+- **不破坏原文件排版**：打勾或标进行中只改对应那一行，你手写的标题、段落、空行、表格和缩进子备注 100% 原样保留。
+- **凌晨 `04:00` 切日 + 3 天滞留提醒**：熬夜干活不会在零点被强制切走；连续拖延满 3 天的任务会温和提醒你“拆细 / 挪去冷冻池 `icebox.md` / 直接划掉”。
+
+### 2. 「待你验收」收件箱：AI 干完活自动汇报，绝不污染待办列表
+- 后台会话刚交付文档、改完代码或因卡点停下来等你拍板时，会自动亮在右侧 **「待你验收」**，并自动识别所属 **`@项目名`** 与核心结论。
+- 你可以一键 **「回原会话 / 去看看 / 转入待办 / 已阅」**，保持左侧今日待办永远干净聚焦。
+
+### 3. 「哪儿来的回哪儿去」：一键跳回原会话，不瞎新建
+- 自动溯源每条待办对应的历史对话（仅匹配你授权接入的 Agent），卡片上直接亮出来源会话。
+- 点 **「回原会话 / 回 Claude / 回 Codex」** 直接切回原始上下文继续聊；只有你主动点旁边 `▾` 菜单时，才会新开对话。
+
+### 4. 可折叠多 Worktree 雷达（只读安全、不抢锁）
+- 平时默认折叠成右侧底部一条红绿灯摘要栏（如 `3 项待留意 · 2 干净`），完全不占空间；点开即可穿透查看主仓库以及 `.claude/worktrees/`、`.codex/worktrees/` 里的未提交改动、未推送分支和 7 天以上的历史残留。
+- 100% 只读探测（绝不执行写命令、绝不和正在干活的 AI 抢 `.git/index.lock`）。
+
+### 5. 为一人公司准备的顺手小工具
+- **菜单栏极速悬浮窗（`⌥⇧T`）**：随时唤起、随手记待办或勾选，松手即走。
+- **同 Wi-Fi 手机扫码看盘**：不用装任何手机 App，设置里点一下生成局域网二维码，拿闲置手机/iPad 扫一下就能摆在桌角当实时状态屏（只读防误触）。
+- **每日运营日报联动（可选）**：如果笔记目录里有当日运营/监控日报（`YYYY-MM-DD.md` 或 `ops-daily.md`），自动提取告警挂在右侧，点一下直接转为今日 `P0` 任务；没有则自动隐藏。
+- **一键生成今日小结**：下班前 1 秒汇总今日完成待办与各仓库真实 Git 提交，直接复制发周报或 Build in Public。
+
+---
+
+## 命令行与架构说明
+
+<details>
+<summary><b>展开查看：内置 <code>pingtodo</code> CLI 命令速查 & 从源码构建指南</b></summary>
+
+<br>
+
+### 从源码构建（Apple Silicon / Intel macOS）
+
+前置环境：macOS 13+、Rust 1.78+、Node.js 20+。
 
 ```bash
 git clone https://github.com/aczure-ops/pingtodo.git
 cd pingtodo
 
-# 仅打包到 dist-release/（生成 PingTodo.app、PingTodo-v0.1.0-arm64.dmg 与 SHA256SUMS.txt）
+# 打包到 dist-release/（生成 PingTodo.app、.dmg 与 SHA256SUMS.txt）
 ./scripts/package-macos.sh
 
 # 打包并直接安装到 /Applications/PingTodo.app，同时软链 CLI 到 ~/.local/bin/pingtodo
 ./scripts/package-macos.sh --install
 ```
 
-> **从旧版 `~/.sidecar/` 无损平滑升级**：如果你曾试用过早期内部版本，PingTodo 首次启动时若检测到 `~/.pingtodo/config.json` 尚未创建且存在 `~/.sidecar/config.json`，会自动原子迁移配置并完整保留原目录数据。
+### `pingtodo` 命令行速查
 
----
+内置单二进制 Rust CLI（支持 `--json` 输出），桌面端运行时通过 `~/.pingtodo/pingtodo.sock` 实时联动界面，离线时自动使用排他文件锁安全读写 Markdown：
 
-## `pingtodo` CLI 命令速查
-
-`pingtodo` 是内置的单二进制 Rust 原子 CLI：桌面端在线时通过 `~/.pingtodo/pingtodo.sock` 毫秒级联动 UI，桌面端关闭时自动回退至 POSIX `flock` 排他锁无损直写 Markdown。
-
-所有命令均支持全局参数 `--json`、`--notes-dir <PATH>` 与 `--verbose`，并返回标准退出码：`0` 成功、`2` 参数错误、`3` 任务未找到、`4` 并发冲突、`5` 未初始化、`6` Git 上下文/超时错误、`7` 需要桌面守护进程在线。
-
-| 命令 | 说明 |
+| 命令 | 用途 |
 | :--- | :--- |
-| `pingtodo init [--global] [--hooks claude,codex,cursor] [--dry-run] [--uninstall]` | 幂等写入 `AGENTS.md`、为既有 `CLAUDE.md` 注入 `@AGENTS.md` 桥接及可选 Hooks |
-| `pingtodo list [--date YYYY-MM-DD] [--status pending\|doing\|done\|dropped\|all] [--priority P0\|P1\|P2]` | 列出当前逻辑日（默认 `04:00` 切日）的待办事项 |
-| `pingtodo add "<title>" [-p P0\|P1\|P2] [--repo repo/branch \| --auto-repo] [--tag <tag>]` | 原子新增一条待办到当日 `todo-YYYY-MM-DD.md` |
-| `pingtodo doing <id_or_index> [--branch repo/branch]` | 将待办标为进行中（`- [~]`）并绑定当前 Worktree 分支 |
-| `pingtodo done <id_or_index> [--commit HEAD\|<sha>] [--note "<summary>"]` | 将待办标为已完成（`- [x]`），可选附加 Commit SHA 与缩进备注 |
-| `pingtodo ship-log [--date YYYY-MM-DD] [--author <email>] [--format md\|json] [--copy]` | 按逻辑日窗口聚合跨仓提交与已完成事项，生成晚间 Ship Log |
-| `pingtodo mcp` | 启动标准 JSON-RPC 2.0 stdio MCP Server |
-| `pingtodo hook --agent <claude\|codex\|cursor> --event <prompt\|tool\|stop>` | 供 Coding Agent 调用的 fail-open 生命周期 Hook 入口 |
-| `pingtodo demo [--dir <path>] [--cleanup]` | 创建或清理隔离的 `--demo` 演示沙盒 |
-| `pingtodo lan --enable [--port <port>] [--ttl <minutes>]` / `--status` / `--disable` | 控制局域网二维码手机只读看盘（需桌面端在线） |
+| `pingtodo list [--status pending\|doing\|done]` | 查看今日待办 |
+| `pingtodo add "<标题>" [-p P0\|P1\|P2] [--repo 仓库名]` | 新增一条待办 |
+| `pingtodo doing <序号或ID>` | 标记为进行中 |
+| `pingtodo done <序号或ID> [--commit HEAD]` | 勾选完成并附带 Commit 哈希 |
+| `pingtodo ship-log [--copy]` | 汇总今日完成项与跨仓 Git 提交 |
+| `pingtodo init [--hooks claude,codex,cursor]` | 为项目注入 `AGENTS.md`（并自动桥接已有 `CLAUDE.md`） |
+| `pingtodo mcp` | 以标准 MCP Server（stdio）模式供 AI 调用 |
+| `pingtodo demo` | 创建/清理隔离演示沙盒 |
+
+### 隐私与安全边界
+- **默认零网络请求**：核心看板、仓库探测、历史会话匹配与日报汇总全部在本地运行，断网可用。
+- **硬化只读 Git 探测**：强制传入 `--no-optional-locks -c core.fsmonitor=false -c core.hooksPath=/dev/null` 并设 `3s` 硬超时，防止恶意仓库钩子执行。
+- **100% 纯开源**：MIT 协议，无闭源模块、无付费墙、无遥测埋点。
+
+</details>
 
 ---
 
-## 隐私与安全设计
-
-- **默认零外联**：核心看板、Worktree 雷达、历史会话追踪与 Ship Log 全部 100% 本地运行，无需注册账号，飞行模式全功能可用。
-- **物理只读 Git 探测**：绝不执行 `git merge` / `rebase` / `reset` / `clean` / `push` 等任何破坏性或写操作。
-- **严格隔离商业边界**：仓库 100% MIT 开源，无闭源插件、无付费墙、无隐藏遥测。
-
----
-
-## Ping4U 开源生态与社区致谢
+## Ping4U 开源家族
 
 PingTodo 是 **[Ping4U](https://ping4u.cc/)** 面向独立开发者与 AI 工程实践者的开源工具家族成员之一：
 
 | 项目 | 定位 | 仓库 / 入口 |
 | :--- | :--- | :--- |
-| **Ping4U** | 开源 AI 订阅透明比价、API 中转倍率与 Prompt Cache 监测、IP 纯净度体检与报错防封工具箱 | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
-| **PingTodo** | macOS 本地优先 Markdown Todo + 多 Agent 实时交付与多 Worktree 态势控制台（本仓库） | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
+| **Ping4U** | 开源 AI 订阅透明比价、API 中转倍率与缓存监测、IP 纯净度体检与报错防封工具箱 | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
+| **PingTodo** | 给多开 AI 编程工具的 macOS 实时待办与多仓库工作台（本仓库） | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
 | **global-ai-pricing-radar** | 全球主流 AI 官方订阅跨区价格与动态追踪雷达 | [l0vest0rm/global-ai-pricing-radar](https://github.com/l0vest0rm/global-ai-pricing-radar) |
 | **ai-api-relay-benchmark** | 大模型 API 中转站透明度、倍率与 Prompt Cache 基准评测 | [l0vest0rm/ai-api-relay-benchmark](https://github.com/l0vest0rm/ai-api-relay-benchmark) |
 
 ### 社区致谢
 
-- 特别感谢 **[LINUX DO](https://linux.do/)** 社区（真诚、友善、团结、专业）对独立开发者开源项目长期以来的交流、实测反馈与共建氛围。如果你来自 LINUX DO，欢迎在 [GitHub Issues](https://github.com/aczure-ops/pingtodo/issues) 或社区原帖留下使用体验与改进建议！
+- 感谢 **[LINUX DO](https://linux.do/)** 社区（真诚、友善、团结、专业）对独立开发者开源项目的交流与实测反馈。如果你来自 LINUX DO，欢迎在 [Issues](https://github.com/aczure-ops/pingtodo/issues) 或原帖一起交流改进建议！
 
 ---
 
 ## 参与贡献与开源协议
 
-- 欢迎提交 Issue 与 Pull Request，贡献流程与开发环境说明请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)，版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
-- 本项目全部源代码采用 **[MIT License](LICENSE)** 开源发布。
+- 欢迎提 Issue 或 PR，开发环境说明见 [CONTRIBUTING.md](CONTRIBUTING.md)，版本记录见 [CHANGELOG.md](CHANGELOG.md)。
+- 全部代码采用 **[MIT License](LICENSE)** 开源。
