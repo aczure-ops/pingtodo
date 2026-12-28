@@ -9,12 +9,13 @@
 
 <p align="center">
   <strong>Stop losing your focus across parallel AI coding sessions.</strong><br>
-  A <code>5.3 MB</code> native macOS sidecar cockpit built to fight <b>attention dilution</b> when running multiple AI agents.<br>
+  A <code>~5 MB</code> native <b>macOS &amp; Windows 10/11</b> sidecar cockpit built to fight <b>attention dilution</b> when running multiple AI agents.<br>
   Pure Daily Markdown · Waiting-on-You Delivery Inbox · 1-Click Return to Origin Session · Collapsible Multi-Worktree Radar
 </p>
 
 <p align="center">
   <a href="https://github.com/aczure-ops/pingtodo/releases"><img src="https://img.shields.io/badge/Download_macOS-v0.1.0_(.dmg)-FF5E1A?style=flat-square&logo=apple&logoColor=white" alt="Download macOS .dmg"></a>
+  <a href="https://github.com/aczure-ops/pingtodo/releases"><img src="https://img.shields.io/badge/Download_Windows-v0.1.0_(.exe)-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Download Windows .exe"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=flat-square" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/Stack-Rust_%2B_Tauri_v2-111827?style=flat-square" alt="Rust + Tauri v2">
   <img src="https://img.shields.io/badge/Data-Pure_Markdown-0EA5E9?style=flat-square" alt="Pure Markdown">
@@ -24,7 +25,7 @@
 <p align="center">
   <a href="#why-pingtodo-fighting-attention-dilution">Why PingTodo</a> ·
   <a href="#four-real-world-scenarios">Real Scenarios</a> ·
-  <a href="#quick-install-macos">Quick Install</a> ·
+  <a href="#quick-install-macos-and-windows">Quick Install</a> ·
   <a href="#native-6-agent-support-matrix">6 Supported Agents</a> ·
   <a href="#cli--architecture">CLI &amp; Architecture</a> ·
   <a href="README.md">中文文档</a>
@@ -36,11 +37,11 @@
 
 When you run 4–5 parallel AI coding agents at once — Antigravity drafting a spec, Claude Code refactoring a service, Codex running fixes, DSH or OpenCode debugging another repo — the real bottleneck is no longer code generation. It is **attention dilution**:
 
-- **Compulsive `⌘Tab` babysitting**: Constantly flipping between windows every two minutes to check which agent finished or got stuck waiting for input.
+- **Compulsive `⌘Tab` / `Alt+Tab` babysitting**: Constantly flipping between windows every two minutes to check which agent finished or got stuck waiting for input.
 - **Context amnesia**: Coming back to a todo item hours later, unable to remember which app or conversation thread owns it, and wasting minutes rebuilding context in a blank chat.
 - **End-of-day Git anxiety**: Wondering which hidden worktree (`.claude/worktrees/`, `.codex/worktrees/`, `.dsh/worktrees/`, `.opencode/worktrees/`) still has uncommitted edits or unpushed commits.
 
-**PingTodo is a non-intrusive macOS sidecar designed to pull your attention back into one calm surface.** Keep using the terminals and IDEs you already love — PingTodo stays quietly in your menu bar, collects only the signals that need your decision, and folds everything else out of the way.
+**PingTodo is a non-intrusive macOS &amp; Windows sidecar designed to pull your attention back into one calm surface.** Keep using the terminals and IDEs you already love — PingTodo stays quietly in your macOS menu bar or Windows system tray, collects only the signals that need your decision, and folds everything else out of the way.
 
 ---
 
@@ -54,19 +55,19 @@ When you run 4–5 parallel AI coding agents at once — Antigravity drafting a 
 </p>
 
 <details>
-<summary><b>More Views: Menu Bar Floating Popover (⌥⇧T) · Light &amp; Dark Native macOS Modes</b></summary>
+<summary><b>More Views: Tray Floating Popover (macOS ⌥⇧T · Windows Ctrl+Shift+T) · Light &amp; Dark Modes</b></summary>
 
 <br>
 
 <table>
   <tr>
     <td width="38%" align="center" valign="top">
-      <b>Menu Bar Popover (Global Shortcut <code>⌥⇧T</code>)</b><br><br>
-      <img src="assets/screenshot-popover.png" alt="PingTodo macOS Menu Bar Popover" width="320">
+      <b>Tray Popover (<code>⌥⇧T</code> / <code>Ctrl+Shift+T</code>)</b><br><br>
+      <img src="assets/screenshot-popover.png" alt="PingTodo Tray Popover" width="320">
     </td>
     <td width="62%" align="center" valign="top">
-      <b>Native macOS Light Mode Cockpit</b><br><br>
-      <img src="assets/screenshot-cockpit-light.png" alt="PingTodo macOS Light Mode" width="100%">
+      <b>Light Mode Cockpit (Follows System Theme)</b><br><br>
+      <img src="assets/screenshot-cockpit-light.png" alt="PingTodo Light Mode" width="100%">
     </td>
   </tr>
 </table>
@@ -89,11 +90,13 @@ Solo builders do not just ship code; they triage production alerts, track launch
 ### 4. Close your laptop in 10 seconds knowing zero worktrees were left dirty
 Hidden agent worktrees stay collapsed in a compact traffic-light footer all day so they never steal visual space. Before wrapping up, expand **Abnormal Only** (hardened read-only Git probe, zero `.git/index.lock` contention) to verify every repo is clean and pushed, then click **Ship Log** to copy a deterministic summary of today's completed tasks and real cross-repo commits.
 
-> Need a 2-second capture without leaving your editor? Hit `⌥⇧T` for the menu bar popover, or spin up a same-Wi-Fi read-only QR dashboard on a spare phone/iPad at the corner of your desk.
+> Need a 2-second capture without leaving your editor? Hit `⌥⇧T` (macOS) or `Ctrl+Shift+T` (Windows, customizable in Settings) for the tray popover, or spin up a same-Wi-Fi read-only QR dashboard on a spare phone/iPad at the corner of your desk.
 
 ---
 
-## Quick Install (macOS)
+## Quick Install: macOS and Windows
+
+### macOS (Apple Silicon · macOS 13+)
 
 1. Download `PingTodo-v0.1.0-arm64.dmg` (`5.3 MB`) from **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)**.
 2. Open the `.dmg` and drag **`PingTodo.app`** into **`Applications`**.
@@ -104,6 +107,16 @@ xattr -cr /Applications/PingTodo.app
 ```
 
 4. Open **PingTodo** — try the isolated **Demo Mode** in 5 seconds without touching any real repo, or connect **Antigravity / Claude Code / Codex / Cursor / DSH / OpenCode** in one click (automatic `.pingtodo.bak` backups before any config edit).
+
+### Windows 10 / 11 (x64)
+
+1. Download **`PingTodo-v0.1.0-windows-x64-setup.exe`** from **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)** (current-user NSIS installer with Simplified Chinese &amp; English UI, bundled `pingtodo.exe` CLI, and automatic WebView2 bootstrapper; a standalone `pingtodo-cli-v0.1.0-windows-x64.zip` is also published alongside it).
+2. **Windows SmartScreen note**: Community builds are not EV code-signed yet. If Windows Defender SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway** (you can verify integrity against `SHA256SUMS.txt` on the release page).
+3. Launch **PingTodo** from the system tray or press **`Ctrl+Shift+T`** (customizable in Settings) to toggle the floating popover above the taskbar; CLI agents resume cleanly in **Windows Terminal (`wt.exe`)** or PowerShell.
+4. **Windows-native hardening built in**:
+   - **Git shim penetration**: Resolves `Git\cmd\git.exe` and `scoop\shims\git.exe` directly to the real `mingw64\bin\git.exe` so high-frequency read-only probes never leave suspended shim orphan processes.
+   - **Zero console flash**: Background Git probes, session scans, and UTF-8 clipboard operations run with `CREATE_NO_WINDOW`.
+   - **Token-authenticated loopback IPC**: Local CLI / MCP calls sync live with the desktop app over `127.0.0.1` + a random 256-bit token (`~/.pingtodo/ipc-endpoint.json`).
 
 ---
 
@@ -132,20 +145,20 @@ xattr -cr /Applications/PingTodo.app
 
 ## How Zero-Intrusion Real-Time Sync Works
 
-**No hijacked terminals, no screen capture, and zero cloud uploads — everything runs locally on your Mac:**
+**No hijacked terminals, no screen capture, and zero cloud uploads — everything runs locally on your Mac or Windows PC:**
 
 ```mermaid
 flowchart LR
   A["Obsidian / VS Code editing todo.md"] -->|"FS watch + SHA-256 guard"| E["PingTodo Local Engine (Rust)"]
-  B["6 AI Agents (MCP / Hooks / Read-Only Sessions)"] -->|"Unix Socket + mtime fingerprint"| E
+  B["6 AI Agents (MCP / Hooks / Read-Only Sessions)"] -->|"Local IPC + mtime fingerprint"| E
   C["Repos & Hidden Worktrees (.git/HEAD, index)"] -->|"Hardened read-only probe"| E
   E -->|"Exclusive lock + single-line patch"| F["todo-YYYY-MM-DD.md"]
-  E -->|"Live event push"| G["Cockpit · Menu Bar · Same-Wi-Fi SSE"]
+  E -->|"Live event push"| G["Cockpit · Tray · Same-Wi-Fi SSE"]
 ```
 
-- **Bidirectional Markdown Sync (Lossless & Conflict-Free)**: UI clicks, Obsidian/VS Code saves, and agent `pingtodo mcp` / CLI calls (via `~/.pingtodo/pingtodo.sock`) all pass through one **OS exclusive file lock + single-line lossless patcher + atomic rename**, with a **SHA-256 self-write guard** to prevent feedback loops.
-- **Waiting-on-You Delivery Capture (Push + Lightweight Fingerprint)**: Claude Code, Codex, and Cursor push stop events over the local Unix socket; Antigravity, DSH, and OpenCode are checked via lightweight `mtime + size` directory/`opencode.db-wal` fingerprints — **zero file contents are read unless something actually changed**.
-- **Lock-Free Multi-Worktree Radar**: Watches lightweight `.git/HEAD` and `index` metadata changes and runs hardened read-only `git status` (`--no-optional-locks`, `core.fsmonitor=false`, `3s` timeout), pushing debounced diffs without ever colliding with active agents on `.git/index.lock`.
+- **Bidirectional Markdown Sync (Lossless & Conflict-Free)**: UI clicks, Obsidian/VS Code saves, and agent `pingtodo mcp` / CLI calls (via `~/.pingtodo/pingtodo.sock` on macOS or token-authenticated `127.0.0.1` loopback IPC on Windows) all pass through one **OS exclusive file lock + single-line lossless patcher + atomic rename**, with a **SHA-256 self-write guard** to prevent feedback loops.
+- **Waiting-on-You Delivery Capture (Push + Lightweight Fingerprint)**: Claude Code, Codex, and Cursor push stop events over local IPC; Antigravity, DSH, and OpenCode are checked via lightweight `mtime + size` directory/`opencode.db-wal` fingerprints — **zero file contents are read unless something actually changed**.
+- **Lock-Free Multi-Worktree Radar**: Watches lightweight `.git/HEAD` and `index` metadata changes and runs hardened read-only `git status` (`--no-optional-locks`, `core.fsmonitor=false`, `3s` timeout; on Windows penetrates Git/Scoop shims to `mingw64\bin\git.exe` with `CREATE_NO_WINDOW`), pushing debounced diffs without ever colliding with active agents on `.git/index.lock`.
 - **Same-Wi-Fi Mobile View (Read-Only SSE)**: Streams live state over Server-Sent Events to any phone browser on your LAN with zero write endpoints exposed.
 
 ---
@@ -159,6 +172,8 @@ flowchart LR
 
 ### Build from Source
 
+#### macOS (Apple Silicon / Intel)
+
 Requires macOS 13+, Rust 1.78+, and Node.js 20+.
 
 ```bash
@@ -170,6 +185,21 @@ cd pingtodo
 
 # Build and install directly to /Applications/PingTodo.app + ~/.local/bin/pingtodo
 ./scripts/package-macos.sh --install
+```
+
+#### Windows 10 / 11 (x64)
+
+Requires Windows 10/11, MSVC Build Tools, WebView2 Runtime, Rust 1.78+, and Node.js 20+.
+
+```powershell
+git clone https://github.com/aczure-ops/pingtodo.git
+cd pingtodo
+
+# Build frontend, pingtodo.exe, NSIS setup .exe, CLI zip, and SHA256SUMS into dist-release\
+.\scripts\package-windows.ps1
+
+# Build, install pingtodo.exe to %USERPROFILE%\.local\bin, and launch the NSIS installer
+.\scripts\package-windows.ps1 -Install
 ```
 
 ### `pingtodo` CLI Commands

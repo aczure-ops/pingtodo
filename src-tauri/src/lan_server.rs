@@ -486,17 +486,18 @@ fn sanitize_snapshot(snap: &mut DashboardSnapshot, home_prefix: Option<&str>) {
     snap.todo_doc.file_path = sanitize_path(&snap.todo_doc.file_path, home_prefix);
 }
 
-/// Strip host `$HOME` prefix from filesystem paths before exposing over LAN.
+/// Strip host `$HOME` / `%USERPROFILE%` prefix from filesystem paths before exposing over LAN.
 pub fn sanitize_path(raw: &str, home_prefix: Option<&str>) -> String {
     if let Some(home) = home_prefix {
-        let trimmed_home = home.trim_end_matches('/');
+        let trimmed_home = home.trim_end_matches(['/', '\\']);
         if !trimmed_home.is_empty() {
             if let Some(rest) = raw.strip_prefix(trimmed_home) {
-                return if rest.is_empty() {
-                    "~".to_string()
-                } else {
-                    format!("~{rest}")
-                };
+                if rest.is_empty() {
+                    return "~".to_string();
+                }
+                if rest.starts_with('/') || rest.starts_with('\\') {
+                    return format!("~{rest}");
+                }
             }
         }
     }
@@ -574,6 +575,14 @@ mod tests {
         assert_eq!(
             sanitize_path("/opt/other/repo", Some("/Users/alice")),
             "/opt/other/repo"
+        );
+        assert_eq!(
+            sanitize_path(r"C:\Users\alice\code\repo", Some(r"C:\Users\alice")),
+            r"~\code\repo"
+        );
+        assert_eq!(
+            sanitize_path("/Users/alice2/code/repo", Some("/Users/alice")),
+            "/Users/alice2/code/repo"
         );
     }
 

@@ -620,9 +620,11 @@ fn scan_claude_sessions(home_dir: &Path, limit: usize) -> Vec<LocalSessionRecord
         if !proj_path.is_dir() {
             continue;
         }
-        // Skip OS temp folders (e.g. `-private-var-folders-...-T`) created by ephemeral one-shot CLI calls.
+        // Skip OS temp folders (e.g. `-private-var-folders-...-T` or Windows `AppData-Local-Temp`)
+        // created by ephemeral one-shot CLI calls.
         let proj_name = proj.file_name().to_string_lossy().to_ascii_lowercase();
         if proj_name.contains("var-folders")
+            || proj_name.contains("appdata-local-temp")
             || proj_name.starts_with("-tmp")
             || proj_name.starts_with("-private-tmp")
         {
@@ -739,7 +741,10 @@ fn parse_dsh_session_file(path: &Path, mtime: i64) -> Option<LocalSessionRecord>
         .map(|s| s.to_ascii_lowercase());
 
     let mut prompts: Vec<String> = Vec::new();
-    if let Some(turns) = rows.pointer("/turnOutline/val/turns").and_then(Value::as_array) {
+    if let Some(turns) = rows
+        .pointer("/turnOutline/val/turns")
+        .and_then(Value::as_array)
+    {
         for turn in turns.iter().take(20) {
             if let Some(p) = turn.get("prompt").and_then(Value::as_str) {
                 let t = p.trim();
@@ -784,7 +789,11 @@ fn parse_dsh_session_file(path: &Path, mtime: i64) -> Option<LocalSessionRecord>
             rows.pointer("/sessionListMetadata/val/lastPromptAt")
                 .and_then(Value::as_i64)
         })
-        .or_else(|| record.pointer("/identity/createdAt").and_then(Value::as_i64))
+        .or_else(|| {
+            record
+                .pointer("/identity/createdAt")
+                .and_then(Value::as_i64)
+        })
         .unwrap_or(0);
     let updated_at = if updated_ms > 1_000_000_000_000 {
         updated_ms / 1000
@@ -811,11 +820,13 @@ fn parse_dsh_session_file(path: &Path, mtime: i64) -> Option<LocalSessionRecord>
 }
 
 // ---------------------------------------------------------------------------
-// OpenCode scanner (`~/.local/share/opencode/opencode.db`, strictly read-only)
+// OpenCode scanner (`~/.local/share/opencode/opencode.db` or `%LOCALAPPDATA%\opencode\opencode.db`)
 // ---------------------------------------------------------------------------
 
 fn query_opencode_sqlite_json(db_path: &Path, sql: &str) -> Option<Vec<Value>> {
-    let out = Command::new("/usr/bin/sqlite3")
+    let mut cmd = Command::new(crate::sqlite3_binary_name());
+    crate::apply_no_window(&mut cmd);
+    let out = cmd
         .arg("-readonly")
         .arg("-json")
         .arg("-cmd")
@@ -838,14 +849,9 @@ fn query_opencode_sqlite_json(db_path: &Path, sql: &str) -> Option<Vec<Value>> {
 }
 
 fn scan_opencode_sessions(home_dir: &Path, limit: usize) -> Vec<LocalSessionRecord> {
-    let db_path = home_dir
-        .join(".local")
-        .join("share")
-        .join("opencode")
-        .join("opencode.db");
-    if !db_path.is_file() {
+    let Some(db_path) = crate::find_opencode_db_path(home_dir) else {
         return Vec::new();
-    }
+    };
 
     let sql_v2 = format!(
         "SELECT s.id, s.directory, s.title, s.time_updated, \

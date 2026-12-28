@@ -824,6 +824,57 @@ async fn unix_ipc_server_enforces_0600_and_roundtrips_json_line() {
     let _ = server_task.await;
 }
 
+#[cfg(windows)]
+#[tokio::test]
+async fn windows_ipc_server_roundtrips_json_line_and_cleans_up_endpoint() {
+    use sidecar_core::ipc_protocol::{resolve_windows_endpoint_path, IpcClient, IpcServer};
+
+    let tmp = TempDir::new().expect("tempdir");
+    let sock_path = tmp.path().join(BrandConfig::UNIX_SOCKET_NAME);
+    let endpoint_path = resolve_windows_endpoint_path(&sock_path);
+
+    let offline_client = UnixIpcClient::new(sock_path.clone());
+    let offline_err = offline_client
+        .send(&IpcRequest::Ping, DEFAULT_IPC_TIMEOUT)
+        .expect_err("offline must fail");
+    assert!(matches!(offline_err, SidecarError::Ipc(_)));
+
+    let server = IpcServer::bind(sock_path.clone()).expect("bind windows loopback IPC");
+    assert!(
+        endpoint_path.is_file(),
+        "ipc-endpoint.json must exist after bind"
+    );
+
+    let (tx, rx) = tokio::sync::watch::channel(false);
+    let handler = Arc::new(|req: IpcRequest| async move {
+        match req {
+            IpcRequest::Ping => IpcResponse::success(IpcMode::Ipc, json!({ "pong": true })),
+            _ => IpcResponse::success(IpcMode::Ipc, json!({ "handled": true })),
+        }
+    });
+
+    let server_task = tokio::spawn(async move { server.serve_until(handler, rx).await });
+
+    let client = IpcClient::new(sock_path);
+    let resp = tokio::task::spawn_blocking(move || {
+        client.send_request(&IpcRequest::Ping, DEFAULT_IPC_TIMEOUT)
+    })
+    .await
+    .expect("join")
+    .expect("ping ok");
+
+    assert!(resp.ok);
+    assert_eq!(resp.mode, Some(IpcMode::Ipc));
+    assert_eq!(resp.data.unwrap()["pong"], true);
+
+    let _ = tx.send(true);
+    let _ = server_task.await;
+    assert!(
+        !endpoint_path.exists(),
+        "ipc-endpoint.json must be cleaned up on drop"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // 7. Real-World Enhancements: Bracket Tags, Sub-Notes, Dated Chinese Ops Report,
 //    Empty-Skeleton Carryover, and Local Path Auto-Discovery

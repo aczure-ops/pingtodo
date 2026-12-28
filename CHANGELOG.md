@@ -5,6 +5,18 @@ All notable changes to **PingTodo** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Windows 10 / 11 (x64) Cross-Platform Support**:
+  - Added multi-resolution Windows icon (`src-tauri/icons/icon.ico`, 7 PNG-in-ICO frames from `16x16` to `256x256`) and Tauri v2 Windows NSIS bundle configuration (`currentUser` install mode, `SimpChinese` & `English` installer languages, automatic WebView2 bootstrapper).
+  - Hardened Windows Git shim penetration (`Git\cmd\git.exe` / `scoop\shims\git.exe` -> `mingw64\bin\git.exe`), `CREATE_NO_WINDOW` background process spawning with zero console flash, and cross-platform token-authenticated loopback IPC (`127.0.0.1` + `~/.pingtodo/ipc-endpoint.json`).
+  - Windows system tray popover positioning above the taskbar, `Ctrl+Shift+T` shortcut support, Windows Terminal / PowerShell session resume handoff (`.ps1`), Explorer reveal, and UTF-8 safe clipboard support.
+- **Cross-Platform CI, Release & Packaging**:
+  - Upgraded `.github/workflows/ci.yml` to a `[macos-latest, windows-latest]` build, `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, and CLI smoke-test matrix.
+  - Upgraded `.github/workflows/release.yml` to build and publish both macOS ARM64 `.dmg` and Windows x64 NSIS setup `.exe` (with bundled `pingtodo.exe`) + standalone CLI `.zip` + unified `SHA256SUMS.txt` on `v*` tag pushes and manual `workflow_dispatch`.
+  - Added reproducible Windows local packaging script `scripts/package-windows.ps1` mirroring `scripts/package-macos.sh`.
+
 ## [0.1.0] - 2026-12-28
 
 Initial public open-source release of **PingTodo** for macOS (Apple Silicon / macOS 13+).

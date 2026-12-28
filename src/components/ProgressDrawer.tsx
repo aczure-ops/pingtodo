@@ -27,6 +27,10 @@ import type {
   WorktreeProgressDetail,
 } from "../types";
 import {
+  fileManagerShortLabel,
+  revealInFileManagerLabel,
+} from "../utils/platform";
+import {
   formatRelativeAge,
   formatRunningElapsed,
   formatShortClock,
@@ -373,10 +377,10 @@ export function ProgressDrawer({
                 type="button"
                 onClick={() => onOpenExternal("finder", openPath)}
                 className="inline-flex items-center gap-1 hover:text-[var(--mac-label)] cursor-pointer"
-                title="在访达中显示"
+                title={revealInFileManagerLabel}
               >
                 <FolderOpen className="h-3 w-3" />
-                <span>访达</span>
+                <span>{fileManagerShortLabel}</span>
               </button>
             </div>
           </div>

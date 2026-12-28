@@ -8,9 +8,8 @@ mod hook_handler;
 mod mcp_server;
 
 use std::fs;
-use std::io::Write;
 use std::path::PathBuf;
-use std::process::{Command, ExitCode, Stdio};
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use serde_json::json;
@@ -158,7 +157,7 @@ enum Commands {
         #[arg(long, default_value = "md")]
         format: String,
 
-        /// Copy generated Markdown to macOS clipboard (`pbcopy`).
+        /// Copy generated Markdown to system clipboard (`pbcopy` on macOS, PowerShell/`clip.exe` on Windows).
         #[arg(long)]
         copy: bool,
     },
@@ -528,6 +527,9 @@ fn render_todo_list_table(resp: &IpcResponse) -> String {
 fn copy_to_clipboard(text: &str) -> Result<()> {
     #[cfg(target_os = "macos")]
     {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+
         let mut child = Command::new("pbcopy")
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
@@ -538,7 +540,48 @@ fn copy_to_clipboard(text: &str) -> Result<()> {
         }
         let _ = child.wait();
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+
+        let mut ps = Command::new("powershell.exe");
+        sidecar_core::apply_no_window(&mut ps);
+        ps.args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+
+        let ps_ok = match ps.spawn() {
+            Ok(mut child) => {
+                if let Some(mut stdin) = child.stdin.take() {
+                    let _ = stdin.write_all(text.as_bytes());
+                }
+                matches!(child.wait(), Ok(s) if s.success())
+            }
+            Err(_) => false,
+        };
+
+        if !ps_ok {
+            let mut clip = Command::new("clip.exe");
+            sidecar_core::apply_no_window(&mut clip);
+            let mut child = clip
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()?;
+            if let Some(mut stdin) = child.stdin.take() {
+                stdin.write_all(text.as_bytes())?;
+            }
+            let _ = child.wait();
+        }
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = text;
     }

@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { AgentConnectPanel } from "./AgentConnectPanel";
+import { isMac } from "../utils/platform";
 import type {
   AgentConnectionStatus,
   AgentKind,
@@ -452,8 +453,18 @@ export function OnboardingWizard({
                   className="text-[12px]"
                   style={{ color: "var(--mac-secondary)" }}
                 >
-                  自动从 macOS Login Shell 读取真实{" "}
-                  <span className="font-mono-code">$PATH</span>：
+                  {isMac ? (
+                    <>
+                      自动从 macOS Login Shell 读取真实{" "}
+                      <span className="font-mono-code">$PATH</span>：
+                    </>
+                  ) : (
+                    <>
+                      自动探测本机系统{" "}
+                      <span className="font-mono-code">PATH</span>{" "}
+                      与常见工具目录：
+                    </>
+                  )}
                 </p>
                 <button
                   type="button"

@@ -284,7 +284,12 @@ pub fn atomic_write_bytes(target_path: &Path, bytes: &[u8]) -> Result<()> {
         .and_then(|s| s.to_str())
         .unwrap_or("todo.md");
     let pid = std::process::id();
-    let tmp_path = parent.join(format!(".{file_name}.tmp.{pid}"));
+    let seq = {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+        TMP_SEQ.fetch_add(1, Ordering::Relaxed)
+    };
+    let tmp_path = parent.join(format!(".{file_name}.tmp.{pid}.{seq}"));
 
     let existing_perms = fs::metadata(target_path).ok().map(|m| m.permissions());
 
@@ -310,7 +315,30 @@ pub fn atomic_write_bytes(target_path: &Path, bytes: &[u8]) -> Result<()> {
         )));
     }
 
-    if let Err(e) = fs::rename(&tmp_path, target_path) {
+    #[cfg(windows)]
+    let rename_res = {
+        let mut attempts = 0u8;
+        loop {
+            match fs::rename(&tmp_path, target_path) {
+                Ok(()) => break Ok(()),
+                Err(e)
+                    if attempts < 5
+                        && matches!(
+                            e.kind(),
+                            std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::WouldBlock
+                        ) =>
+                {
+                    attempts += 1;
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(e) => break Err(e),
+            }
+        }
+    };
+    #[cfg(not(windows))]
+    let rename_res = fs::rename(&tmp_path, target_path);
+
+    if let Err(e) = rename_res {
         let _ = fs::remove_file(&tmp_path);
         return Err(SidecarError::IoWriteFailed(format!(
             "failed to atomically rename {} -> {}: {e}",

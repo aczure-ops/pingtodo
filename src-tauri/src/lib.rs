@@ -1,8 +1,9 @@
-//! PingTodo macOS desktop host & local daemon runtime.
+//! PingTodo cross-platform (macOS & Windows) desktop host & local daemon runtime.
 //!
 //! Manages global [`AppState`], macOS `ActivationPolicy::Accessory` menu bar residency,
-//! background Worktree cold scan + two-tier [`SidecarWatcher`] event consumption,
-//! `0600` Unix Domain Socket [`UnixIpcServer`] for `pingtodo` CLI real-time sync,
+//! Windows system tray residency, background Worktree cold scan + two-tier [`SidecarWatcher`]
+//! event consumption, local [`UnixIpcServer`] (`0600` Unix Domain Socket on Unix; authenticated
+//! loopback TCP + `ipc-endpoint.json` on Windows) for `pingtodo` CLI real-time sync,
 //! `todo-YYYY-MM-DD.md` / `ops-daily.md` live broadcasting, and graceful exit cleanup.
 
 use std::collections::{HashMap, HashSet};
@@ -23,6 +24,7 @@ use sidecar_core::git_probe::{
     current_unix_ts, filter_worktrees, sort_worktrees, suggest_todo_verification, GitProbeEngine,
     ProbeConfig, WorktreeStateCache, ERR_CODE_GIT_PROBE_TIMEOUT,
 };
+#[cfg(any(unix, windows))]
 use sidecar_core::ipc_protocol::UnixIpcServer;
 use sidecar_core::markdown_patch::{
     logical_date_now, parse_logical_date_str, parse_todo_markdown, sha256_hex, AddTodoRequest,
@@ -1730,7 +1732,7 @@ impl AppState {
         Ok(self.demo_mode.load(Ordering::Relaxed))
     }
 
-    /// Gracefully stop IPC listener, remove socket file, stop LAN server, and clean demo sandbox.
+    /// Gracefully stop IPC listener, remove socket/endpoint file, stop LAN server, and clean demo sandbox.
     pub fn shutdown_cleanup(&self) {
         if let Ok(mut tx_guard) = self.ipc_shutdown_tx.lock() {
             if let Some(tx) = tx_guard.take() {
@@ -1740,6 +1742,14 @@ impl AppState {
         if let Ok(sock_path) = self.socket_path.read() {
             if sock_path.exists() {
                 let _ = fs::remove_file(&*sock_path);
+            }
+            #[cfg(windows)]
+            {
+                let endpoint =
+                    sidecar_core::ipc_protocol::resolve_windows_endpoint_path(sock_path.as_path());
+                if endpoint.exists() {
+                    let _ = fs::remove_file(endpoint);
+                }
             }
         }
         if let Ok(mut lan) = self.lan_server.try_lock() {
@@ -1862,7 +1872,15 @@ fn load_or_default_config(path: &PathBuf) -> AppConfig {
             return cfg;
         }
     }
-    AppConfig::default()
+    #[allow(unused_mut)]
+    let mut cfg = AppConfig::default();
+    #[cfg(target_os = "windows")]
+    {
+        if cfg.global_shortcut == "Alt+Shift+T" {
+            cfg.global_shortcut = "Ctrl+Shift+T".to_string();
+        }
+    }
+    cfg
 }
 
 fn resolve_notes_dir(cfg: &AppConfig, home_dir: &std::path::Path) -> PathBuf {
@@ -1876,7 +1894,7 @@ fn expand_tilde_path(raw: &str) -> PathBuf {
     if raw == "~" {
         return dirs::home_dir().unwrap_or_else(|| PathBuf::from(raw));
     }
-    if let Some(rest) = raw.strip_prefix("~/") {
+    if let Some(rest) = raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\")) {
         if let Some(home) = dirs::home_dir() {
             return home.join(rest);
         }
@@ -2186,8 +2204,8 @@ fn start_background_services(app: &AppHandle, state: &Arc<AppState>, auto_start_
         }
     });
 
-    // 2. Unix Domain Socket IPC server (~/.sidecar/sidecar.sock, mode 0600)
-    #[cfg(unix)]
+    // 2. Local IPC server (Unix Domain Socket mode 0600 on Unix; authenticated loopback TCP on Windows)
+    #[cfg(any(unix, windows))]
     {
         let app_for_ipc = app.clone();
         let state_for_ipc = Arc::clone(state);
@@ -2431,7 +2449,6 @@ mod activity_tests {
 
         assert!(migrate_legacy_sidecar_config_if_needed(&tmp));
 
-        let new_dir = BrandConfig::config_dir(&tmp);
         let new_cfg = BrandConfig::config_path(&tmp);
         assert!(new_cfg.is_file());
         assert_eq!(fs::read(&new_cfg).expect("read new"), payload);
@@ -2442,6 +2459,7 @@ mod activity_tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
+            let new_dir = BrandConfig::config_dir(&tmp);
             let mode = fs::metadata(&new_dir).expect("meta").permissions().mode() & 0o777;
             assert_eq!(mode, 0o700);
         }

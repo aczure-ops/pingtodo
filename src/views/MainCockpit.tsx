@@ -41,6 +41,7 @@ import {
   matchWorktreeSessions,
   partitionWorktreesByRecency,
 } from "../utils/smartOpen";
+import { isMac } from "../utils/platform";
 
 const TRAY_DOT_COLOR: Record<TrayState, string> = {
   critical: "var(--mac-red)",
@@ -257,10 +258,12 @@ export function MainCockpit({
         color: "var(--mac-label)",
       }}
     >
-      {/* Unified macOS Overlay Titlebar (Liquid Glass vibrancy + native traffic light clearance) */}
+      {/* Unified Overlay Titlebar (Liquid Glass vibrancy + macOS traffic light clearance) */}
       <header
         data-tauri-drag-region
-        className="apple-glass-toolbar flex h-[52px] items-center justify-between gap-4 pl-[82px] pr-4 shrink-0"
+        className={`apple-glass-toolbar flex h-[52px] items-center justify-between gap-4 pr-4 shrink-0 ${
+          isMac ? "pl-[82px]" : "pl-4"
+        }`}
       >
         <div
           data-tauri-drag-region

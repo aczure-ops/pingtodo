@@ -281,7 +281,9 @@ fn init_repo_with_remote(
 }
 
 fn git_cmd(cwd: &Path, args: &[&str]) -> Result<()> {
-    let output = Command::new("git")
+    let mut cmd = Command::new("git");
+    crate::apply_no_window(&mut cmd);
+    let output = cmd
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "PingTodo Demo")
@@ -289,7 +291,7 @@ fn git_cmd(cwd: &Path, args: &[&str]) -> Result<()> {
         .env("GIT_COMMITTER_NAME", "PingTodo Demo")
         .env("GIT_COMMITTER_EMAIL", "demo@pingtodo.local")
         .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_GLOBAL", crate::NULL_DEVICE_PATH)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -259,18 +259,20 @@ pub fn review_sources_fingerprint(home_dir: &Path) -> u64 {
         dsh_records.hash(&mut hasher);
     }
 
-    let opencode_db_dir = home_dir.join(".local").join("share").join("opencode");
-    for fname in ["opencode.db", "opencode.db-wal"] {
-        if let Ok(meta) = fs::metadata(opencode_db_dir.join(fname)) {
-            let mtime = meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            fname.hash(&mut hasher);
-            mtime.hash(&mut hasher);
-            meta.len().hash(&mut hasher);
+    for opencode_db_dir in crate::opencode_data_dirs(home_dir) {
+        for fname in ["opencode.db", "opencode.db-wal"] {
+            if let Ok(meta) = fs::metadata(opencode_db_dir.join(fname)) {
+                let mtime = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                opencode_db_dir.hash(&mut hasher);
+                fname.hash(&mut hasher);
+                mtime.hash(&mut hasher);
+                meta.len().hash(&mut hasher);
+            }
         }
     }
 
@@ -1186,6 +1188,17 @@ fn summarize_prompt_as_task_title(raw_prompt: &str) -> String {
     truncate_chars(s.trim(), 38)
 }
 
+fn looks_like_abs_path(s: &str) -> bool {
+    if s.starts_with('/') {
+        return true;
+    }
+    let bytes = s.as_bytes();
+    bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes[2] == b'\\' || bytes[2] == b'/')
+}
+
 fn collect_tool_paths(val: &Value, out: &mut Vec<String>) {
     match val {
         Value::Object(map) => {
@@ -1195,7 +1208,7 @@ fn collect_tool_paths(val: &Value, out: &mut Vec<String>) {
                     "Path" | "path" | "TargetFile" | "target_file" | "file_path" | "Cwd" | "cwd"
                 ) {
                     if let Some(s) = v.as_str() {
-                        if s.starts_with('/') {
+                        if looks_like_abs_path(s) {
                             out.push(s.to_string());
                         }
                     }
@@ -1203,7 +1216,7 @@ fn collect_tool_paths(val: &Value, out: &mut Vec<String>) {
                     if let Some(cmd) = v.as_str() {
                         for token in cmd.split_whitespace() {
                             let clean = token.trim_matches(['"', '\'', ';', '&']);
-                            if clean.starts_with('/') && clean.len() > 4 {
+                            if looks_like_abs_path(clean) && clean.len() > 4 {
                                 out.push(clean.to_string());
                             }
                         }
@@ -1639,21 +1652,17 @@ fn scan_dsh_sessions(
     }
 }
 
-/// Strictly read-only scanner for finished OpenCode sessions in `~/.local/share/opencode/opencode.db`.
+/// Strictly read-only scanner for finished OpenCode sessions in `~/.local/share/opencode/opencode.db`
+/// or `%LOCALAPPDATA%\opencode\opencode.db`.
 fn scan_opencode_sessions(
     home_dir: &Path,
     cutoff_ts: i64,
     dismissed: &HashSet<&str>,
     out: &mut Vec<WaitingReviewItem>,
 ) {
-    let db_path = home_dir
-        .join(".local")
-        .join("share")
-        .join("opencode")
-        .join("opencode.db");
-    if !db_path.is_file() {
+    let Some(db_path) = crate::find_opencode_db_path(home_dir) else {
         return;
-    }
+    };
 
     let cutoff_ms = cutoff_ts.saturating_mul(1000);
     let sql = format!(
@@ -1665,7 +1674,9 @@ fn scan_opencode_sessions(
          ORDER BY s.time_updated DESC LIMIT 25;"
     );
 
-    let output = Command::new("/usr/bin/sqlite3")
+    let mut cmd = Command::new(crate::sqlite3_binary_name());
+    crate::apply_no_window(&mut cmd);
+    let output = cmd
         .arg("-readonly")
         .arg("-json")
         .arg("-cmd")
@@ -2263,7 +2274,7 @@ mod tests {
         );
         fs::create_dir_all(&target_dir).unwrap();
         let transcript = [
-            r#"{"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-12-25T14:00:00Z","content":"<USER_REQUEST>\nhttps://github.com/l0vest0rm/mcp-server 读一下这个项目先\n</USER_REQUEST>"}"#,
+            r#"{"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-12-25T14:00:00Z","content":"<USER_REQUEST>\nhttps://github.com/example/sample-repo 读一下这个项目先\n</USER_REQUEST>"}"#,
             r#"{"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-25T15:00:00Z","content":"已看完仓库结构与核心亮点。\n\n你现在想先从哪一步开始？我可以立刻帮你：\n1. 直接起草新版 README.md（中英双语或中文主版）；\n2. 或者直接把 V2EX / LINUX DO / X / Show HN 这几个社区的宣发成稿写出来供你挑改。"}"#,
         ]
         .join("\n");

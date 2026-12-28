@@ -29,6 +29,7 @@ import {
   partitionWorktreesByRecency,
 } from "../utils/smartOpen";
 import { getProjectTone } from "../utils/autoClassify";
+import { formatShortcutLabel } from "../utils/platform";
 
 type PopoverTab = "todos" | "projects" | "inbox";
 
@@ -888,7 +889,9 @@ export function TrayPopover({
           }}
         >
           <span>↑↓ 选择 · Space 完成 · Esc 收起</span>
-          <span className="font-mono-code">{config.global_shortcut}</span>
+          <span className="font-mono-code">
+            {formatShortcutLabel(config.global_shortcut)}
+          </span>
         </footer>
       </div>
     </div>

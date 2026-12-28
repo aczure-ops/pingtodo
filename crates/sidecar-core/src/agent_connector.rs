@@ -6,7 +6,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -154,7 +154,9 @@ fn detect_codex(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConnec
 
 fn detect_cursor(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConnectionStatus {
     let cli_path = find_cli_in_report(env_report, &["cursor"]);
-    let installed = cli_path.is_some() || home_dir.join(".cursor").exists();
+    let installed = cli_path.is_some()
+        || home_dir.join(".cursor").exists()
+        || desktop_app_installed("Cursor", home_dir);
     let mcp_connected = json_has_mcp_server(&home_dir.join(".cursor").join("mcp.json"));
     let hooks_connected = cursor_hooks_connected(&home_dir.join(".cursor").join("hooks.json"));
     let status_detail = build_status_detail(installed, mcp_connected, hooks_connected, true);
@@ -172,7 +174,8 @@ fn detect_cursor(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConne
 fn detect_antigravity(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConnectionStatus {
     let cli_path = find_cli_in_report(env_report, &["antigravity", "agy"]);
     let agy_dir = home_dir.join(".gemini").join("antigravity");
-    let installed = cli_path.is_some() || agy_dir.exists();
+    let installed =
+        cli_path.is_some() || agy_dir.exists() || desktop_app_installed("Antigravity", home_dir);
     let mcp_connected = json_has_mcp_server(&agy_dir.join("mcp_config.json"));
     let hooks_connected = false;
     let status_detail = build_status_detail(installed, mcp_connected, hooks_connected, false);
@@ -187,11 +190,13 @@ fn detect_antigravity(env_report: &EnvSelfCheckReport, home_dir: &Path) -> Agent
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 fn is_real_user_home(home_dir: &Path) -> bool {
     dirs::home_dir().is_some_and(|real| real == home_dir)
 }
 
-fn macos_bundle_installed(app_name: &str, home_dir: &Path) -> bool {
+#[cfg(target_os = "macos")]
+fn desktop_app_installed(app_name: &str, home_dir: &Path) -> bool {
     if !is_real_user_home(home_dir) {
         return false;
     }
@@ -202,6 +207,62 @@ fn macos_bundle_installed(app_name: &str, home_dir: &Path) -> bool {
             .join("Applications")
             .join(format!("{app_name}.app"))
             .exists()
+}
+
+#[cfg(target_os = "windows")]
+fn desktop_app_installed(app_name: &str, home_dir: &Path) -> bool {
+    if !is_real_user_home(home_dir) {
+        return false;
+    }
+    let local_appdata = std::env::var_os("LOCALAPPDATA")
+        .map_or_else(|| home_dir.join("AppData").join("Local"), PathBuf::from);
+    let programs = local_appdata.join("Programs");
+    let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
+    windows_desktop_app_installed_in_roots(app_name, &programs, program_files.as_deref())
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn desktop_app_installed(_app_name: &str, _home_dir: &Path) -> bool {
+    false
+}
+
+/// Pure testable Windows desktop app detector checking `%LOCALAPPDATA%\Programs` and `%ProgramFiles%`.
+pub fn windows_desktop_app_installed_in_roots(
+    app_name: &str,
+    local_programs_dir: &Path,
+    program_files_dir: Option<&Path>,
+) -> bool {
+    let candidates: &[&str] = match app_name {
+        "Cursor" => &[r"cursor\Cursor.exe", r"cursor\resources\app\bin\cursor.cmd"],
+        "Antigravity" => &[
+            r"Antigravity\Antigravity.exe",
+            r"Antigravity\bin\antigravity.cmd",
+        ],
+        "DeepSeek Harness" => &[
+            r"DeepSeek Harness\DeepSeek Harness.exe",
+            r"DeepSeek Harness",
+            r"dsh\dsh.exe",
+        ],
+        "OpenCode" => &[
+            r"OpenCode\OpenCode.exe",
+            r"OpenCode",
+            r"opencode\opencode.exe",
+        ],
+        _ => &[],
+    };
+
+    for rel in candidates {
+        let rel_path: PathBuf = rel.split('\\').collect();
+        if local_programs_dir.join(&rel_path).exists() {
+            return true;
+        }
+        if let Some(pf) = program_files_dir {
+            if pf.join(&rel_path).exists() {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn resolve_dsh_patch_path(home_dir: &Path) -> PathBuf {
@@ -229,7 +290,7 @@ fn detect_dsh(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConnecti
     let dsh_dir = home_dir.join(".dsh");
     let installed = cli_path.is_some()
         || dsh_dir.exists()
-        || macos_bundle_installed("DeepSeek Harness", home_dir);
+        || desktop_app_installed("DeepSeek Harness", home_dir);
     let patch_path = resolve_dsh_patch_path(home_dir);
     let mcp_connected = dsh_patch_has_mcp_server(&patch_path);
     let hooks_connected = false;
@@ -247,17 +308,18 @@ fn detect_dsh(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConnecti
 
 fn detect_opencode(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConnectionStatus {
     let cli_path = find_cli_in_report(env_report, &["opencode"]).or_else(|| {
-        let local_bin = home_dir.join(".opencode").join("bin").join("opencode");
-        local_bin
-            .is_file()
-            .then(|| local_bin.to_string_lossy().into_owned())
+        let bin_dir = home_dir.join(".opencode").join("bin");
+        crate::env_resolver::find_executable_in_paths("opencode", &[bin_dir])
+            .map(|p| p.to_string_lossy().into_owned())
     });
     let config_dir = home_dir.join(".config").join("opencode");
-    let data_dir = home_dir.join(".local").join("share").join("opencode");
+    let data_dir_exists = crate::opencode_data_dirs(home_dir)
+        .into_iter()
+        .any(|d| d.exists());
     let installed = cli_path.is_some()
         || config_dir.exists()
-        || data_dir.exists()
-        || macos_bundle_installed("OpenCode", home_dir);
+        || data_dir_exists
+        || desktop_app_installed("OpenCode", home_dir);
     let mcp_connected = opencode_json_has_mcp_server(&config_dir.join("opencode.json"));
     let hooks_connected = false;
     let status_detail = build_status_detail(installed, mcp_connected, hooks_connected, false);
@@ -546,7 +608,10 @@ fn opencode_json_has_mcp_server(path: &Path) -> bool {
 }
 
 fn connect_opencode(tb_abs_path: &str, home_dir: &Path) -> Result<()> {
-    let config_path = home_dir.join(".config").join("opencode").join("opencode.json");
+    let config_path = home_dir
+        .join(".config")
+        .join("opencode")
+        .join("opencode.json");
     let mut root = read_json_object_or_empty(&config_path)?;
     let root_obj = root
         .as_object_mut()
@@ -590,7 +655,10 @@ fn connect_opencode(tb_abs_path: &str, home_dir: &Path) -> Result<()> {
 }
 
 fn disconnect_opencode(home_dir: &Path) -> Result<()> {
-    let config_path = home_dir.join(".config").join("opencode").join("opencode.json");
+    let config_path = home_dir
+        .join(".config")
+        .join("opencode")
+        .join("opencode.json");
     if !config_path.exists() {
         return Ok(());
     }
@@ -983,16 +1051,20 @@ fn run_cli_with_timeout(
     home_dir: &Path,
     timeout: Duration,
 ) -> Result<CliRunResult> {
-    let mut child = Command::new(program)
-        .args(args)
+    let mut cmd = crate::command_for_program(program);
+    cmd.args(args)
         .env("HOME", home_dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| {
-            SidecarError::Internal(format!("failed to invoke {}: {e}", program.display()))
-        })?;
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        cmd.env("USERPROFILE", home_dir);
+    }
+
+    let mut child = cmd.spawn().map_err(|e| {
+        SidecarError::Internal(format!("failed to invoke {}: {e}", program.display()))
+    })?;
 
     let deadline = Instant::now() + timeout;
     loop {
@@ -1032,7 +1104,6 @@ pub fn backup_path_for(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::DetectedTool;
 
     fn empty_env_report() -> EnvSelfCheckReport {
         EnvSelfCheckReport {
@@ -1182,6 +1253,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn codex_connect_invokes_cli_and_merges_hooks_json() {
+        use crate::DetectedTool;
         use std::os::unix::fs::PermissionsExt;
 
         let dir = tempfile::tempdir().expect("tempdir");
@@ -1301,5 +1373,52 @@ exit 0
         let oc_after: Value = serde_json::from_str(&fs::read_to_string(&oc_cfg).unwrap()).unwrap();
         assert_eq!(oc_after["model"], "deepseek-v4-flash");
         assert!(oc_after["mcp"].get("pingtodo").is_none());
+    }
+
+    #[test]
+    fn windows_desktop_app_detector_finds_localappdata_programs_installs() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let programs = dir.path().join("LocalAppData").join("Programs");
+        let pf = dir.path().join("ProgramFiles");
+        fs::create_dir_all(&programs).unwrap();
+        fs::create_dir_all(&pf).unwrap();
+
+        assert!(!windows_desktop_app_installed_in_roots(
+            "Cursor",
+            &programs,
+            Some(&pf)
+        ));
+        assert!(!windows_desktop_app_installed_in_roots(
+            "Antigravity",
+            &programs,
+            Some(&pf)
+        ));
+
+        let cursor_exe = programs.join("cursor").join("Cursor.exe");
+        fs::create_dir_all(cursor_exe.parent().unwrap()).unwrap();
+        fs::write(&cursor_exe, b"MZ").unwrap();
+
+        let agy_cmd = programs
+            .join("Antigravity")
+            .join("bin")
+            .join("antigravity.cmd");
+        fs::create_dir_all(agy_cmd.parent().unwrap()).unwrap();
+        fs::write(&agy_cmd, b"@echo off\n").unwrap();
+
+        assert!(windows_desktop_app_installed_in_roots(
+            "Cursor",
+            &programs,
+            Some(&pf)
+        ));
+        assert!(windows_desktop_app_installed_in_roots(
+            "Antigravity",
+            &programs,
+            Some(&pf)
+        ));
+        assert!(!windows_desktop_app_installed_in_roots(
+            "OpenCode",
+            &programs,
+            Some(&pf)
+        ));
     }
 }

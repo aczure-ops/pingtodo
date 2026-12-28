@@ -9,6 +9,11 @@ import type {
   SourceTool,
   TodoItem,
 } from "../types";
+import {
+  fileManagerShortLabel,
+  isWindows,
+  revealInFileManagerLabel,
+} from "./platform";
 
 export const SEVEN_DAYS_SEC = 7 * 86400;
 
@@ -67,8 +72,8 @@ function describeTarget(target: ExternalTarget): SmartOpenAction {
     case "finder":
       return {
         target: "finder",
-        cardLabel: "访达",
-        drawerLabel: "在访达中显示",
+        cardLabel: fileManagerShortLabel,
+        drawerLabel: revealInFileManagerLabel,
       };
     case "terminal":
     case "open_file":
@@ -124,7 +129,8 @@ export function resolveSmartOpenAction(
 }
 
 function normalizePath(p: string): string {
-  return p.trim().replace(/\/+$/, "");
+  const normalized = p.trim().replace(/\\/g, "/").replace(/\/+$/, "");
+  return isWindows ? normalized.toLowerCase() : normalized;
 }
 
 /**

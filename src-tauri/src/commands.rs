@@ -7,8 +7,10 @@
 
 use std::collections::HashSet;
 use std::fs;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 use std::io::Write;
 use std::path::{Path, PathBuf};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -37,6 +39,24 @@ use tauri::Manager;
 use tauri::{AppHandle, State};
 
 use crate::{windows, AppState};
+
+const PASTE_SHORTCUT: &str = if cfg!(target_os = "macos") {
+    "Cmd+V"
+} else {
+    "Ctrl+V"
+};
+
+const PALETTE_SHORTCUT: &str = if cfg!(target_os = "macos") {
+    "Cmd+K → Cmd+V"
+} else {
+    "Ctrl+K → Ctrl+V"
+};
+
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[cfg(target_os = "windows")]
+const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct InstallTbCliResult {
@@ -568,10 +588,79 @@ pub fn cmd_open_external(
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
     {
-        let _ = find_cli;
-        Err("external launcher is currently implemented for macOS".to_string())
+        let clean_path = dunce::simplified(&resolved);
+        match target {
+            ExternalTarget::OpenFile => windows_shell_open(&clean_path.to_string_lossy()),
+            ExternalTarget::Finder => {
+                if clean_path.is_file() {
+                    windows_explorer_select(clean_path)
+                } else {
+                    spawn_detached("explorer.exe", &[clean_path.as_os_str()])
+                }
+            }
+            ExternalTarget::Terminal => open_in_windows_terminal(clean_path),
+            ExternalTarget::Antigravity => {
+                if let Some(cli) = find_cli("antigravity").or_else(|| find_cli("agy")) {
+                    spawn_windows_cli_or_exe(&cli, &[clean_path.as_os_str()])
+                } else if let Some(exe) = windows_app_exe_path("Antigravity")
+                    .or_else(|| windows_app_exe_path("Antigravity IDE"))
+                {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    open_in_windows_terminal(clean_path)
+                }
+            }
+            ExternalTarget::Codex => {
+                if let Some(exe) = windows_app_exe_path("Codex") {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    open_in_windows_terminal(clean_path)
+                }
+            }
+            ExternalTarget::ClaudeCode => open_in_windows_terminal(clean_path),
+            ExternalTarget::Cursor => {
+                if let Some(cli) = find_cli("cursor") {
+                    spawn_windows_cli_or_exe(&cli, &[clean_path.as_os_str()])
+                } else if let Some(exe) = windows_app_exe_path("Cursor") {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    open_in_windows_terminal(clean_path)
+                }
+            }
+            ExternalTarget::Dsh => {
+                if let Some(cli) = find_cli("dsh") {
+                    spawn_windows_cli_or_exe(&cli, &[clean_path.as_os_str()])
+                } else if let Some(exe) = windows_app_exe_path("DeepSeek Harness") {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    open_in_windows_terminal(clean_path)
+                }
+            }
+            ExternalTarget::OpenCode => {
+                if let Some(exe) = windows_app_exe_path("OpenCode") {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    open_in_windows_terminal(clean_path)
+                }
+            }
+            ExternalTarget::Vscode => {
+                if let Some(cli) = find_cli("code") {
+                    spawn_windows_cli_or_exe(&cli, &[clean_path.as_os_str()])
+                } else if let Some(exe) = windows_app_exe_path("Visual Studio Code") {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    open_in_windows_terminal(clean_path)
+                }
+            }
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = (find_cli, target);
+        Err("external launcher is currently implemented for macOS and Windows".to_string())
     }
 }
 
@@ -703,7 +792,8 @@ pub async fn cmd_get_env_self_check(
     cmd_env_self_check(state).await
 }
 
-/// One-click symlink installer for `tb` CLI into `~/.local/bin/tb` (or custom `target_dir`).
+/// One-click installer for `pingtodo` CLI into `~/.local/bin/pingtodo` (symlink on Unix,
+/// `%USERPROFILE%\.local\bin\pingtodo.exe` copy on Windows).
 #[tauri::command(rename_all = "snake_case")]
 pub fn cmd_install_tb_cli(
     state: State<'_, Arc<AppState>>,
@@ -718,40 +808,48 @@ pub fn cmd_install_tb_cli(
     fs::create_dir_all(&dest_dir)
         .map_err(|e| format!("failed to create {}: {e}", dest_dir.display()))?;
 
+    let bin_filename = cli_binary_filename();
     let tb_source = locate_tb_binary().ok_or_else(|| {
         format!(
             "could not locate '{}' binary alongside PingTodo executable; build with `cargo build --bin {}` first",
-            BrandConfig::CLI_BIN_NAME,
+            bin_filename,
             BrandConfig::CLI_BIN_NAME
         )
     })?;
 
-    let link_path = dest_dir.join(BrandConfig::CLI_BIN_NAME);
-    if link_path.exists() || link_path.symlink_metadata().is_ok() {
-        fs::remove_file(&link_path)
-            .map_err(|e| format!("failed to replace existing {}: {e}", link_path.display()))?;
-    }
+    let link_path = dest_dir.join(&bin_filename);
+    let already_same = fs::canonicalize(&tb_source)
+        .ok()
+        .zip(fs::canonicalize(&link_path).ok())
+        .is_some_and(|(a, b)| a == b);
 
-    #[cfg(unix)]
-    {
-        std::os::unix::fs::symlink(&tb_source, &link_path).map_err(|e| {
-            format!(
-                "failed to symlink {} -> {}: {e}",
-                tb_source.display(),
-                link_path.display()
-            )
-        })?;
-    }
+    if !already_same {
+        if link_path.exists() || link_path.symlink_metadata().is_ok() {
+            fs::remove_file(&link_path)
+                .map_err(|e| format!("failed to replace existing {}: {e}", link_path.display()))?;
+        }
 
-    #[cfg(not(unix))]
-    {
-        fs::copy(&tb_source, &link_path).map_err(|e| {
-            format!(
-                "failed to copy {} -> {}: {e}",
-                tb_source.display(),
-                link_path.display()
-            )
-        })?;
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&tb_source, &link_path).map_err(|e| {
+                format!(
+                    "failed to symlink {} -> {}: {e}",
+                    tb_source.display(),
+                    link_path.display()
+                )
+            })?;
+        }
+
+        #[cfg(not(unix))]
+        {
+            fs::copy(&tb_source, &link_path).map_err(|e| {
+                format!(
+                    "failed to copy {} -> {}: {e}",
+                    tb_source.display(),
+                    link_path.display()
+                )
+            })?;
+        }
     }
 
     // Refresh cached env_report so UI immediately sees `tb_in_path`.
@@ -1203,7 +1301,7 @@ pub async fn cmd_focus_review_session(
             })
         }
         AgentKind::Cursor => {
-            focus_macos_app("Cursor")?;
+            focus_desktop_app("Cursor")?;
             Ok(HandoffResult {
                 agent: AgentKind::Cursor,
                 agent_label: "Cursor".to_string(),
@@ -1216,13 +1314,16 @@ pub async fn cmd_focus_review_session(
         }
         AgentKind::Dsh => {
             let copied = copy_text_to_clipboard(&item.title).is_ok();
-            focus_macos_app("DeepSeek Harness")?;
+            focus_desktop_app("DeepSeek Harness")?;
             Ok(HandoffResult {
                 agent: AgentKind::Dsh,
                 agent_label: "DSH".to_string(),
                 resumed_session: true,
                 copied_prompt: copied,
-                message: format!("已切回 DSH（DeepSeek Harness）桌面端，原会话「{}」", item.title),
+                message: format!(
+                    "已切回 DSH（DeepSeek Harness）桌面端，原会话「{}」",
+                    item.title
+                ),
                 matched_session: None,
                 copied_search_query: Some(item.title.clone()),
             })
@@ -1257,7 +1358,7 @@ pub async fn cmd_focus_review_session(
                 })
             } else {
                 let copied = copy_text_to_clipboard(&item.title).is_ok();
-                focus_macos_app("OpenCode")?;
+                focus_desktop_app("OpenCode")?;
                 Ok(HandoffResult {
                     agent: AgentKind::OpenCode,
                     agent_label: "OpenCode".to_string(),
@@ -1477,20 +1578,9 @@ pub async fn cmd_handoff_todo_to_agent(
     }
 
     // Detect GUI desktop apps & CLIs.
-    #[cfg(target_os = "macos")]
-    let has_antigravity_gui = macos_app_exists("Antigravity");
-    #[cfg(not(target_os = "macos"))]
-    let has_antigravity_gui = false;
-
-    #[cfg(target_os = "macos")]
-    let has_cursor_gui = macos_app_exists("Cursor");
-    #[cfg(not(target_os = "macos"))]
-    let has_cursor_gui = false;
-
-    #[cfg(target_os = "macos")]
-    let has_claude_gui = macos_app_exists("Claude");
-    #[cfg(not(target_os = "macos"))]
-    let has_claude_gui = false;
+    let has_antigravity_gui = desktop_app_exists("Antigravity");
+    let has_cursor_gui = desktop_app_exists("Cursor");
+    let has_claude_gui = desktop_app_exists("Claude");
 
     let has_claude_cli = env_report
         .detected_agents
@@ -1502,25 +1592,16 @@ pub async fn cmd_handoff_todo_to_agent(
         .iter()
         .find(|t| t.name == "opencode")
         .map(|t| PathBuf::from(&t.path))
-        .or_else(|| {
-            let candidate = home_dir.join(".opencode/bin/opencode");
-            candidate.is_file().then_some(candidate)
-        });
+        .or_else(|| find_cli_in_dir(&home_dir.join(".opencode").join("bin"), "opencode"));
 
-    #[cfg(target_os = "macos")]
-    let has_opencode_gui = macos_app_exists("OpenCode");
-    #[cfg(not(target_os = "macos"))]
-    let has_opencode_gui = false;
+    let has_opencode_gui = desktop_app_exists("OpenCode");
 
     let agy_cli_path = env_report
         .detected_agents
         .iter()
         .find(|t| t.name == "agy")
         .map(|t| PathBuf::from(&t.path))
-        .or_else(|| {
-            let candidate = home_dir.join(".local/bin/agy");
-            candidate.is_file().then_some(candidate)
-        });
+        .or_else(|| find_cli_in_dir(&home_dir.join(".local").join("bin"), "agy"));
 
     let matched_for_target = matched_session
         .as_ref()
@@ -1645,7 +1726,7 @@ pub async fn cmd_handoff_todo_to_agent(
                 agent_label,
                 resumed_session: false,
                 copied_prompt,
-                message: "已打开项目并复制完整上下文（Cmd+V 即可发送）".to_string(),
+                message: format!("已打开项目并复制完整上下文（{PASTE_SHORTCUT} 即可发送）"),
                 matched_session,
                 copied_search_query: None,
             })
@@ -1679,7 +1760,7 @@ pub async fn cmd_handoff_todo_to_agent(
                     launch_cli(resume_session_id.as_deref())
                 } else if has_claude_gui {
                     let copied_prompt = copy_text_to_clipboard(&handoff_prompt).is_ok();
-                    focus_macos_app("Claude")?;
+                    focus_desktop_app("Claude")?;
                     Ok(HandoffResult {
                         agent: target_agent,
                         agent_label,
@@ -1719,7 +1800,7 @@ pub async fn cmd_handoff_todo_to_agent(
                         ));
                     }
 
-                    focus_macos_app("Antigravity")?;
+                    focus_desktop_app("Antigravity")?;
                     let copied_prompt = copy_text_to_clipboard(&handoff_prompt).is_ok();
                     return Ok(HandoffResult {
                         agent: target_agent,
@@ -1776,11 +1857,14 @@ pub async fn cmd_handoff_todo_to_agent(
             }
             AgentKind::Dsh => {
                 let copied_prompt = copy_text_to_clipboard(&handoff_prompt).is_ok();
-                focus_macos_app("DeepSeek Harness")?;
+                focus_desktop_app("DeepSeek Harness")?;
                 let message = if let Some(ref m) = matched_for_target {
-                    format!("已切回 DSH（DeepSeek Harness）桌面端，原会话「{}」（上下文已复制）", m.title)
+                    format!(
+                        "已切回 DSH（DeepSeek Harness）桌面端，原会话「{}」（上下文已复制）",
+                        m.title
+                    )
                 } else {
-                    "已切回 DSH（DeepSeek Harness）桌面端（上下文已复制，Cmd+V 即可发送）".to_string()
+                    format!("已切回 DSH（DeepSeek Harness）桌面端（上下文已复制，{PASTE_SHORTCUT} 即可发送）")
                 };
                 Ok(HandoffResult {
                     agent: target_agent,
@@ -1789,7 +1873,9 @@ pub async fn cmd_handoff_todo_to_agent(
                     copied_prompt,
                     message,
                     matched_session,
-                    copied_search_query: matched_for_target.as_ref().map(|m| m.search_query.clone()),
+                    copied_search_query: matched_for_target
+                        .as_ref()
+                        .map(|m| m.search_query.clone()),
                 })
             }
             AgentKind::OpenCode => {
@@ -1798,11 +1884,14 @@ pub async fn cmd_handoff_todo_to_agent(
                 }
                 if has_opencode_gui {
                     let copied_prompt = copy_text_to_clipboard(&handoff_prompt).is_ok();
-                    focus_macos_app("OpenCode")?;
+                    focus_desktop_app("OpenCode")?;
                     let message = if let Some(ref m) = matched_for_target {
-                        format!("已切回 OpenCode 桌面端，原会话「{}」（上下文已复制）", m.title)
+                        format!(
+                            "已切回 OpenCode 桌面端，原会话「{}」（上下文已复制）",
+                            m.title
+                        )
                     } else {
-                        "已切回 OpenCode 桌面端（上下文已复制，Cmd+V 即可发送）".to_string()
+                        format!("已切回 OpenCode 桌面端（上下文已复制，{PASTE_SHORTCUT} 即可发送）")
                     };
                     return Ok(HandoffResult {
                         agent: target_agent,
@@ -1844,12 +1933,12 @@ pub fn percent_encode_query_value(raw: &str) -> String {
 /// Build an official desktop GUI deep link pre-filled with the task handoff prompt.
 ///
 /// Long prompts are safely truncated on a UTF-8 char boundary while full context remains
-/// in the system clipboard via `pbcopy`.
+/// in the system clipboard.
 pub fn build_gui_deeplink_url(agent: AgentKind, handoff_prompt: &str) -> Option<String> {
     const MAX_PROMPT_CHARS: usize = 1600;
     let prompt_for_url: String = if handoff_prompt.chars().count() > MAX_PROMPT_CHARS {
         let truncated: String = handoff_prompt.chars().take(MAX_PROMPT_CHARS).collect();
-        format!("{truncated}\n\n（完整上下文已复制剪贴板，可直接 Cmd+V 补充）")
+        format!("{truncated}\n\n（完整上下文已复制剪贴板，可直接 {PASTE_SHORTCUT} 补充）")
     } else {
         handoff_prompt.to_string()
     };
@@ -1871,31 +1960,38 @@ fn launch_gui_deeplink_url(url: &str) -> Result<(), String> {
         spawn_detached("open", &[url.as_ref()])
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        windows_shell_open(url)
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = url;
-        Err("GUI deeplink launcher is currently implemented for macOS".to_string())
+        Err("GUI deeplink launcher is currently implemented for macOS and Windows".to_string())
     }
 }
 
 #[derive(Debug, Clone)]
 enum AntigravityJumpOutcome {
     /// AppleScript drove `Cmd+K` -> paste verbatim phrase -> `Enter` directly into the conversation.
+    #[cfg(target_os = "macos")]
     AutoNavigated { copied: bool },
     /// macOS Accessibility (`辅助功能`) permission has not been granted yet; opened settings & activated app.
+    #[cfg(target_os = "macos")]
     NeedsAccessibilityPermission { copied: bool },
     /// Fallback activated Antigravity window with verbatim search phrase in clipboard.
     ActivatedOnly { copied: bool },
 }
 
-/// Automatically navigate `Antigravity.app` straight into the target conversation via macOS `osascript`
-/// (`Cmd + K` Conversations palette -> paste verbatim phrase -> `Enter`).
+/// Automatically navigate `Antigravity` straight into the target conversation on macOS via `osascript`
+/// (`Cmd + K` -> paste verbatim phrase -> `Enter`), or activate the window with the query copied on Windows.
 fn jump_antigravity_to_conversation(verbatim_query: &str) -> AntigravityJumpOutcome {
     let copied = copy_text_to_clipboard(verbatim_query).is_ok();
 
     #[cfg(target_os = "macos")]
     {
-        let _ = focus_macos_app("Antigravity");
+        let _ = focus_desktop_app("Antigravity");
         if !copied || verbatim_query.trim().is_empty() {
             return AntigravityJumpOutcome::ActivatedOnly { copied };
         }
@@ -1946,7 +2042,13 @@ end tell
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        let _ = focus_desktop_app("Antigravity");
+        AntigravityJumpOutcome::ActivatedOnly { copied }
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         AntigravityJumpOutcome::ActivatedOnly { copied }
     }
@@ -1959,19 +2061,23 @@ fn build_antigravity_jump_result(
     matched_session: Option<sidecar_core::MatchedOriginSession>,
 ) -> HandoffResult {
     let (copied_prompt, message) = match outcome {
+        #[cfg(target_os = "macos")]
         AntigravityJumpOutcome::AutoNavigated { copied } => (
             copied,
             format!("已自动切回 Antigravity 原会话「{display_title}」"),
         ),
+        #[cfg(target_os = "macos")]
         AntigravityJumpOutcome::NeedsAccessibilityPermission { copied } => (
             copied,
             format!(
-                "首次自动跳回会话需在刚弹出的系统「辅助功能」中勾选允许当前终端/PingTodo（授权一次永久自动直达；本次按 Cmd+K → Cmd+V 回车即可进「{display_title}」）"
+                "首次自动跳回会话需在刚弹出的系统「辅助功能」中勾选允许当前终端/PingTodo（授权一次永久自动直达；本次按 {PALETTE_SHORTCUT} 回车即可进「{display_title}」）"
             ),
         ),
         AntigravityJumpOutcome::ActivatedOnly { copied } => (
             copied,
-            format!("已切回 Antigravity（精准词「{query}」已复制，按 Cmd+K → Cmd+V 回车直达）"),
+            format!(
+                "已切回 Antigravity，原会话「{display_title}」（精准词「{query}」已复制，按 {PALETTE_SHORTCUT} 回车直达）"
+            ),
         ),
     };
 
@@ -1986,16 +2092,29 @@ fn build_antigravity_jump_result(
     }
 }
 
-fn focus_macos_app(app_name: &str) -> Result<(), String> {
+fn focus_desktop_app(app_name: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         spawn_detached("open", &["-a".as_ref(), app_name.as_ref()])
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        if windows_app_activate(app_name) {
+            return Ok(());
+        }
+        if let Some(exe) = windows_app_exe_path(app_name) {
+            return spawn_windows_cli_or_exe(&exe, &[]);
+        }
+        Err(format!(
+            "未在本机检测到 {app_name} 桌面端，请手动切换窗口（上下文已复制，按 {PASTE_SHORTCUT} 即可发送）"
+        ))
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = app_name;
-        Err("GUI app focus is currently implemented for macOS".to_string())
+        Err("GUI app focus is currently implemented for macOS and Windows".to_string())
     }
 }
 
@@ -2009,8 +2128,17 @@ pub fn posix_single_quote(raw: &str) -> String {
     format!("'{}'", clean.replace('\'', "'\\''"))
 }
 
-/// Build the `#!/bin/zsh` `.command` script for zero-TCC-popup Claude Code / Codex launch.
-pub fn build_handoff_command_script(
+/// Escape an arbitrary UTF-8 string into a PowerShell single-quoted literal `'...'`.
+///
+/// Inside PowerShell single quotes, `$VAR`, `$(...)`, backticks, double quotes, and
+/// newlines are literal; only `'` must be doubled as `''` (NUL bytes stripped defensively).
+pub fn powershell_single_quote(raw: &str) -> String {
+    let clean = raw.replace('\0', "");
+    format!("'{}'", clean.replace('\'', "''"))
+}
+
+/// Build the `#!/bin/zsh` `.command` script for zero-TCC-popup macOS CLI handoff.
+pub fn build_handoff_posix_script(
     agent: AgentKind,
     working_dir: &Path,
     session_id: Option<&str>,
@@ -2087,6 +2215,117 @@ pub fn build_handoff_command_script(
     script
 }
 
+/// Build a UTF-8 PowerShell `.ps1` handoff script for Windows Terminal / PowerShell launch.
+pub fn build_handoff_powershell_script(
+    agent: AgentKind,
+    working_dir: &Path,
+    session_id: Option<&str>,
+    handoff_prompt: &str,
+    detected_cli_dir: Option<&str>,
+) -> String {
+    let mut script = String::with_capacity(handoff_prompt.len() + 512);
+    script.push_str("[Console]::InputEncoding = [System.Text.Encoding]::UTF8\r\n");
+    script.push_str("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\r\n");
+    script.push_str("$OutputEncoding = [System.Text.Encoding]::UTF8\r\n");
+    script.push_str(
+        "$env:PATH = \"$env:USERPROFILE\\.local\\bin;$env:USERPROFILE\\.opencode\\bin;$env:USERPROFILE\\.cargo\\bin;$env:APPDATA\\npm;$env:PATH\"\r\n",
+    );
+    if let Some(dir) = detected_cli_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        script.push_str(&format!(
+            "$env:PATH = {} + ';' + $env:PATH\r\n",
+            powershell_single_quote(dir)
+        ));
+    }
+
+    let dir_str = working_dir.to_string_lossy();
+    script.push_str(&format!(
+        "try {{\r\n    Set-Location -LiteralPath {} -ErrorAction Stop\r\n}} catch {{\r\n    Set-Location -LiteralPath $env:USERPROFILE\r\n}}\r\n",
+        powershell_single_quote(&dir_str)
+    ));
+
+    let quoted_prompt = powershell_single_quote(handoff_prompt);
+    script.push_str(&format!("$pingtodoPrompt = {quoted_prompt}\r\n"));
+    let sid_opt = session_id.map(str::trim).filter(|s| !s.is_empty());
+
+    match agent {
+        AgentKind::ClaudeCode => {
+            if let Some(sid) = sid_opt {
+                let quoted_sid = powershell_single_quote(sid);
+                script.push_str(&format!(
+                    "& 'claude' '--resume' {quoted_sid}\r\nif (-not $? -or $LASTEXITCODE -ne 0) {{\r\n    & 'claude' $pingtodoPrompt\r\n}}\r\n"
+                ));
+            } else {
+                script.push_str("& 'claude' $pingtodoPrompt\r\n");
+            }
+        }
+        AgentKind::Codex => {
+            if let Some(sid) = sid_opt {
+                let quoted_sid = powershell_single_quote(sid);
+                script.push_str(&format!(
+                    "& 'codex' 'resume' {quoted_sid}\r\nif (-not $? -or $LASTEXITCODE -ne 0) {{\r\n    & 'codex' $pingtodoPrompt\r\n}}\r\n"
+                ));
+            } else {
+                script.push_str("& 'codex' $pingtodoPrompt\r\n");
+            }
+        }
+        AgentKind::Antigravity => {
+            if let Some(sid) = sid_opt {
+                let quoted_sid = powershell_single_quote(sid);
+                script.push_str(&format!(
+                    "& 'agy' '--resume' {quoted_sid}\r\nif (-not $? -or $LASTEXITCODE -ne 0) {{\r\n    & 'agy' '-i' $pingtodoPrompt\r\n}}\r\n"
+                ));
+            } else {
+                script.push_str("& 'agy' '-i' $pingtodoPrompt\r\n");
+            }
+        }
+        AgentKind::OpenCode => {
+            if let Some(sid) = sid_opt {
+                let quoted_sid = powershell_single_quote(sid);
+                script.push_str(&format!(
+                    "& 'opencode' '--session' {quoted_sid}\r\nif (-not $? -or $LASTEXITCODE -ne 0) {{\r\n    & 'opencode' '--prompt' $pingtodoPrompt\r\n}}\r\n"
+                ));
+            } else {
+                script.push_str("& 'opencode' '--prompt' $pingtodoPrompt\r\n");
+            }
+        }
+        AgentKind::Cursor | AgentKind::Dsh => {}
+    }
+
+    script
+}
+
+/// Build the platform-native CLI handoff script (`#!/bin/zsh` `.command` on macOS/Unix,
+/// PowerShell `.ps1` on Windows).
+pub fn build_handoff_command_script(
+    agent: AgentKind,
+    working_dir: &Path,
+    session_id: Option<&str>,
+    handoff_prompt: &str,
+    detected_cli_dir: Option<&str>,
+) -> String {
+    #[cfg(target_os = "windows")]
+    {
+        build_handoff_powershell_script(
+            agent,
+            working_dir,
+            session_id,
+            handoff_prompt,
+            detected_cli_dir,
+        )
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        build_handoff_posix_script(
+            agent,
+            working_dir,
+            session_id,
+            handoff_prompt,
+            detected_cli_dir,
+        )
+    }
+}
+
 fn write_handoff_command_script(
     home_dir: &Path,
     todo_id: &str,
@@ -2118,17 +2357,34 @@ fn write_handoff_command_script(
         safe_id
     };
 
-    let script_path = launch_dir.join(format!("handoff-{short_id}.command"));
-    atomic_write_bytes(&script_path, script_content.as_bytes()).map_err(|e| e.to_string())?;
-
-    #[cfg(unix)]
+    #[cfg(target_os = "windows")]
     {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755))
-            .map_err(|e| format!("无法设置启动脚本可执行权限 {}: {e}", script_path.display()))?;
+        let script_path = launch_dir.join(format!("handoff-{short_id}.ps1"));
+        let mut bytes = Vec::with_capacity(3 + script_content.len());
+        // UTF-8 BOM guarantees Windows PowerShell 5.1 decodes Chinese prompts without mojibake.
+        if !script_content.starts_with('\u{FEFF}') {
+            bytes.extend_from_slice(&[0xEF, 0xBB, 0xBF]);
+        }
+        bytes.extend_from_slice(script_content.as_bytes());
+        atomic_write_bytes(&script_path, &bytes).map_err(|e| e.to_string())?;
+        Ok(script_path)
     }
 
-    Ok(script_path)
+    #[cfg(not(target_os = "windows"))]
+    {
+        let script_path = launch_dir.join(format!("handoff-{short_id}.command"));
+        atomic_write_bytes(&script_path, script_content.as_bytes()).map_err(|e| e.to_string())?;
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755)).map_err(|e| {
+                format!("无法设置启动脚本可执行权限 {}: {e}", script_path.display())
+            })?;
+        }
+
+        Ok(script_path)
+    }
 }
 
 fn launch_handoff_command_script(script_path: &Path) -> Result<(), String> {
@@ -2166,10 +2422,37 @@ fn launch_handoff_command_script(script_path: &Path) -> Result<(), String> {
         )
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        use std::ffi::OsStr;
+        let clean_script = dunce::simplified(script_path);
+        let wt_args = [
+            OsStr::new("new-tab"),
+            OsStr::new("powershell.exe"),
+            OsStr::new("-NoExit"),
+            OsStr::new("-ExecutionPolicy"),
+            OsStr::new("Bypass"),
+            OsStr::new("-File"),
+            clean_script.as_os_str(),
+        ];
+        if spawn_detached("wt.exe", &wt_args).is_ok() {
+            return Ok(());
+        }
+
+        let ps_args = [
+            OsStr::new("-NoExit"),
+            OsStr::new("-ExecutionPolicy"),
+            OsStr::new("Bypass"),
+            OsStr::new("-File"),
+            clean_script.as_os_str(),
+        ];
+        spawn_interactive_console("powershell.exe", &ps_args)
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = script_path;
-        Err("handoff script launcher is currently implemented for macOS".to_string())
+        Err("handoff script launcher is currently implemented for macOS and Windows".to_string())
     }
 }
 
@@ -2247,10 +2530,54 @@ fn launch_ide_agent(
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        let clean_path = dunce::simplified(target_path);
+        match agent {
+            AgentKind::Antigravity => {
+                if let Some(cli) = find_cli("antigravity").or_else(|| find_cli("agy")) {
+                    spawn_windows_cli_or_exe(&cli, &[clean_path.as_os_str()])
+                } else if let Some(exe) = windows_app_exe_path("Antigravity")
+                    .or_else(|| windows_app_exe_path("Antigravity IDE"))
+                {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    windows_shell_open(&clean_path.to_string_lossy())
+                }
+            }
+            AgentKind::Cursor => {
+                if let Some(cli) = find_cli("cursor") {
+                    spawn_windows_cli_or_exe(&cli, &[clean_path.as_os_str()])
+                } else if let Some(exe) = windows_app_exe_path("Cursor") {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    windows_shell_open(&clean_path.to_string_lossy())
+                }
+            }
+            AgentKind::Dsh => {
+                if let Some(cli) = find_cli("dsh") {
+                    spawn_windows_cli_or_exe(&cli, &[clean_path.as_os_str()])
+                } else if let Some(exe) = windows_app_exe_path("DeepSeek Harness") {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    windows_shell_open(&clean_path.to_string_lossy())
+                }
+            }
+            AgentKind::OpenCode => {
+                if let Some(exe) = windows_app_exe_path("OpenCode") {
+                    spawn_windows_cli_or_exe(&exe, &[clean_path.as_os_str()])
+                } else {
+                    open_in_windows_terminal(clean_path)
+                }
+            }
+            AgentKind::ClaudeCode | AgentKind::Codex => open_in_windows_terminal(clean_path),
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = (agent, target_path, find_cli);
-        Err("IDE launcher is currently implemented for macOS".to_string())
+        Err("IDE launcher is currently implemented for macOS and Windows".to_string())
     }
 }
 
@@ -2361,11 +2688,8 @@ fn resolve_opencode_cli_dir(state: &Arc<AppState>, home_dir: &Path) -> Option<St
             }
         }
     }
-    let local_bin = home_dir.join(".opencode").join("bin").join("opencode");
-    if local_bin.is_file() {
-        return local_bin
-            .parent()
-            .map(|p| p.to_string_lossy().into_owned());
+    if let Some(local_bin) = find_cli_in_dir(&home_dir.join(".opencode").join("bin"), "opencode") {
+        return local_bin.parent().map(|p| p.to_string_lossy().into_owned());
     }
     None
 }
@@ -2594,16 +2918,84 @@ fn copy_text_to_clipboard(text: &str) -> Result<(), String> {
         }
     }
 
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut child = Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("无法调用 powershell.exe 写入剪贴板: {e}"))?;
+        if let Some(mut stdin) = child.stdin.take() {
+            stdin
+                .write_all(text.as_bytes())
+                .map_err(|e| format!("写入剪贴板失败: {e}"))?;
+        }
+        let status = child
+            .wait()
+            .map_err(|e| format!("Set-Clipboard 等待失败: {e}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err("Set-Clipboard 返回非零状态".to_string())
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = text;
-        Err("clipboard copy is currently implemented for macOS".to_string())
+        Err("clipboard copy is currently implemented for macOS and Windows".to_string())
     }
 }
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+fn desktop_app_exists(app_name: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        macos_app_exists(app_name)
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        windows_app_exe_path(app_name).is_some()
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        let _ = app_name;
+        false
+    }
+}
+
+fn find_cli_in_dir(dir: &Path, base_name: &str) -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        for ext in [".exe", ".cmd", ".bat", ""] {
+            let candidate = dir.join(format!("{base_name}{ext}"));
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        None
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let candidate = dir.join(base_name);
+        candidate.is_file().then_some(candidate)
+    }
+}
 
 #[cfg(target_os = "macos")]
 fn macos_app_exists(app_name: &str) -> bool {
@@ -2623,7 +3015,7 @@ fn macos_app_exists(app_name: &str) -> bool {
     false
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 fn resolve_directory_for_terminal(path: &Path) -> &Path {
     if path.is_file() {
         path.parent().unwrap_or(path)
@@ -2650,6 +3042,171 @@ fn open_in_preferred_terminal(path: &Path) -> Result<(), String> {
         }
     }
     open_in_macos_terminal(path)
+}
+
+#[cfg(target_os = "windows")]
+fn windows_shell_open(target: &str) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let sanitized = target.replace('"', "");
+    Command::new("cmd")
+        .arg("/C")
+        .arg("start")
+        .raw_arg("\"\"")
+        .raw_arg(format!("\"{sanitized}\""))
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("无法打开目标 {sanitized}: {e}"))
+}
+
+#[cfg(target_os = "windows")]
+fn windows_explorer_select(path: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let win_path = dunce::simplified(path)
+        .to_string_lossy()
+        .replace('/', "\\")
+        .replace('"', "");
+    Command::new("explorer.exe")
+        .raw_arg(format!("/select,\"{win_path}\""))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("无法在资源管理器中定位文件: {e}"))
+}
+
+#[cfg(target_os = "windows")]
+fn open_in_windows_terminal(path: &Path) -> Result<(), String> {
+    use std::ffi::OsStr;
+    let dir = dunce::simplified(resolve_directory_for_terminal(path));
+    if spawn_detached("wt.exe", &[OsStr::new("-d"), dir.as_os_str()]).is_ok() {
+        return Ok(());
+    }
+    let dir_lit = powershell_single_quote(&dir.to_string_lossy());
+    let ps_cmd = format!("Set-Location -LiteralPath {dir_lit}");
+    spawn_interactive_console(
+        "powershell.exe",
+        &[
+            OsStr::new("-NoExit"),
+            OsStr::new("-Command"),
+            OsStr::new(&ps_cmd),
+        ],
+    )
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_windows_cli_or_exe(program: &Path, args: &[&std::ffi::OsStr]) -> Result<(), String> {
+    let is_batch = program
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"));
+    if is_batch {
+        use std::os::windows::process::CommandExt;
+        Command::new("cmd")
+            .arg("/C")
+            .arg(program)
+            .args(args)
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("无法启动外部命令 {}: {e}", program.display()))
+    } else {
+        spawn_detached(program, args)
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_interactive_console<P: AsRef<std::ffi::OsStr>>(
+    program: P,
+    args: &[&std::ffi::OsStr],
+) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    Command::new(program)
+        .args(args)
+        .creation_flags(CREATE_NEW_CONSOLE)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("无法启动终端窗口: {e}"))
+}
+
+#[cfg(target_os = "windows")]
+fn windows_app_activate(app_name: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    let escaped = powershell_single_quote(app_name);
+    let script = format!(
+        "$ws = New-Object -ComObject WScript.Shell; if ($ws.AppActivate({escaped})) {{ exit 0 }} else {{ exit 1 }}"
+    );
+    Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+#[cfg(target_os = "windows")]
+fn windows_app_exe_path(app_name: &str) -> Option<PathBuf> {
+    let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
+    let program_files_x86 = std::env::var_os("ProgramFiles(x86)").map(PathBuf::from);
+
+    let relative_candidates: &[&str] = match app_name {
+        "Antigravity" => &[
+            r"Programs\Antigravity\Antigravity.exe",
+            r"Programs\Antigravity\bin\antigravity.cmd",
+            r"Programs\Antigravity\bin\agy.cmd",
+            r"Antigravity\Antigravity.exe",
+        ],
+        "Antigravity IDE" => &[
+            r"Programs\Antigravity IDE\Antigravity IDE.exe",
+            r"Antigravity IDE\Antigravity IDE.exe",
+        ],
+        "Cursor" => &[
+            r"Programs\cursor\Cursor.exe",
+            r"Programs\cursor\resources\app\bin\cursor.cmd",
+            r"cursor\Cursor.exe",
+        ],
+        "Claude" => &[
+            r"AnthropicClaude\claude.exe",
+            r"Programs\claude-desktop\Claude.exe",
+            r"Programs\Claude\Claude.exe",
+        ],
+        "DeepSeek Harness" => &[
+            r"Programs\DeepSeek Harness\DeepSeek Harness.exe",
+            r"Programs\dsh\DeepSeek Harness.exe",
+            r"Programs\dsh\dsh.exe",
+        ],
+        "OpenCode" => &[r"Programs\OpenCode\OpenCode.exe", r"OpenCode\OpenCode.exe"],
+        "Codex" => &[r"Programs\Codex\Codex.exe", r"Codex\Codex.exe"],
+        "Visual Studio Code" => &[
+            r"Programs\Microsoft VS Code\Code.exe",
+            r"Programs\Microsoft VS Code\bin\code.cmd",
+            r"Microsoft VS Code\Code.exe",
+        ],
+        _ => &[],
+    };
+
+    for base in [local_app_data, program_files, program_files_x86]
+        .into_iter()
+        .flatten()
+    {
+        for rel in relative_candidates {
+            let candidate = base.join(rel);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
 }
 
 fn filter_sessions_for_worktree(
@@ -2776,6 +3333,7 @@ fn build_demo_worktree_progress(
     }
 }
 
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 fn spawn_detached<P: AsRef<std::ffi::OsStr>>(
     program: P,
     args: &[&std::ffi::OsStr],
@@ -2794,7 +3352,7 @@ fn expand_tilde(raw: &str) -> PathBuf {
     if raw == "~" {
         return dirs::home_dir().unwrap_or_else(|| PathBuf::from(raw));
     }
-    if let Some(rest) = raw.strip_prefix("~/") {
+    if let Some(rest) = raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\")) {
         if let Some(home) = dirs::home_dir() {
             return home.join(rest);
         }
@@ -2811,17 +3369,34 @@ fn resolve_notes_dir_from_config(cfg: &AppConfig) -> PathBuf {
     BrandConfig::default_notes_dir(&home)
 }
 
+fn cli_binary_filename() -> String {
+    #[cfg(target_os = "windows")]
+    {
+        format!("{}.exe", BrandConfig::CLI_BIN_NAME)
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        BrandConfig::CLI_BIN_NAME.to_string()
+    }
+}
+
 fn locate_tb_binary() -> Option<PathBuf> {
-    let bin_name = BrandConfig::CLI_BIN_NAME;
+    let bin_name = cli_binary_filename();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let sibling = dir.join(bin_name);
+            let sibling = dir.join(&bin_name);
             if sibling.is_file() {
                 return Some(sibling);
             }
-            // macOS `PingTodo.app/Contents/MacOS/pingtodo-app` -> check sibling or Resources
+            // Windows NSIS / portable bundle `resources/pingtodo.exe`
+            let win_res_bin = dir.join("resources").join(&bin_name);
+            if win_res_bin.is_file() {
+                return Some(win_res_bin);
+            }
+            // macOS `PingTodo.app/Contents/MacOS/pingtodo-app` -> check Contents/Resources
             if let Some(contents_dir) = dir.parent() {
-                let res_bin = contents_dir.join("Resources").join(bin_name);
+                let res_bin = contents_dir.join("Resources").join(&bin_name);
                 if res_bin.is_file() {
                     return Some(res_bin);
                 }
@@ -2830,7 +3405,7 @@ fn locate_tb_binary() -> Option<PathBuf> {
     }
     if let Ok(cwd) = std::env::current_dir() {
         for rel in ["target/release", "target/debug"] {
-            let candidate = cwd.join(rel).join(bin_name);
+            let candidate = cwd.join(rel).join(&bin_name);
             if candidate.is_file() {
                 return Some(candidate);
             }
@@ -2872,7 +3447,7 @@ mod handoff_tests {
         let repo_dir = Path::new("/Users/developer/code/my 'quoted' repo");
         let prompt = "请排查 `502` 告警\n- 来源日报：2026-12-26.md\n- 单引号 'test'";
 
-        let claude_resume = build_handoff_command_script(
+        let claude_resume = build_handoff_posix_script(
             AgentKind::ClaudeCode,
             repo_dir,
             Some("sess-claude-123"),
@@ -2883,7 +3458,7 @@ mod handoff_tests {
         assert!(claude_resume.contains("'claude' --resume 'sess-claude-123' || 'claude' "));
         assert!(claude_resume.contains("exec \"$SHELL\" -l"));
 
-        let codex_resume = build_handoff_command_script(
+        let codex_resume = build_handoff_posix_script(
             AgentKind::Codex,
             repo_dir,
             Some("019b2e-codex"),
@@ -2892,8 +3467,7 @@ mod handoff_tests {
         );
         assert!(codex_resume.contains("'codex' resume '019b2e-codex' || 'codex' "));
 
-        let codex_new =
-            build_handoff_command_script(AgentKind::Codex, repo_dir, None, prompt, None);
+        let codex_new = build_handoff_posix_script(AgentKind::Codex, repo_dir, None, prompt, None);
         assert!(!codex_new.contains("'codex' resume "));
         assert!(codex_new.contains("'codex' '请排查 `502` 告警"));
 
@@ -2920,6 +3494,88 @@ mod handoff_tests {
                 String::from_utf8_lossy(&out.stderr)
             );
         }
+    }
+
+    #[test]
+    fn powershell_single_quote_and_handoff_script_escape_quotes_and_utf8() {
+        let dangerous = "修复 'Stripe' $env:PATH $(whoami)\n第二行：中文告警 \"双引号\" '尾'";
+        let quoted = powershell_single_quote(dangerous);
+        assert!(quoted.starts_with('\''));
+        assert!(quoted.ends_with('\''));
+        assert!(quoted.contains("''Stripe''"));
+        assert!(quoted.contains("''尾''"));
+
+        let repo_dir = Path::new(r"C:\Users\dev\my 'quoted' repo");
+        let claude_ps = build_handoff_powershell_script(
+            AgentKind::ClaudeCode,
+            repo_dir,
+            Some("sess-win-1"),
+            dangerous,
+            Some(r"C:\Users\dev\.local\bin"),
+        );
+        assert!(claude_ps.contains("[System.Text.Encoding]::UTF8"));
+        assert!(
+            claude_ps.contains("Set-Location -LiteralPath 'C:\\Users\\dev\\my ''quoted'' repo'")
+        );
+        assert!(claude_ps.contains("& 'claude' '--resume' 'sess-win-1'"));
+        assert!(claude_ps.contains("& 'claude' $pingtodoPrompt"));
+
+        let codex_ps = build_handoff_powershell_script(
+            AgentKind::Codex,
+            repo_dir,
+            Some("codex-win-2"),
+            dangerous,
+            None,
+        );
+        assert!(codex_ps.contains("& 'codex' 'resume' 'codex-win-2'"));
+
+        let opencode_ps = build_handoff_powershell_script(
+            AgentKind::OpenCode,
+            repo_dir,
+            Some("oc-win-3"),
+            dangerous,
+            None,
+        );
+        assert!(opencode_ps.contains("& 'opencode' '--session' 'oc-win-3'"));
+
+        let agy_ps = build_handoff_powershell_script(
+            AgentKind::Antigravity,
+            repo_dir,
+            None,
+            dangerous,
+            None,
+        );
+        assert!(agy_ps.contains("& 'agy' '-i' $pingtodoPrompt"));
+
+        // Verify platform dispatcher + write_handoff_command_script produce the right extension & encoding.
+        let tmp_home = std::env::temp_dir().join(format!(
+            "pingtodo-handoff-script-test-{}",
+            uuid::Uuid::new_v4().simple()
+        ));
+        let dispatched = build_handoff_command_script(
+            AgentKind::ClaudeCode,
+            repo_dir,
+            Some("sess-dispatch"),
+            "测试中文上下文",
+            None,
+        );
+        let written =
+            write_handoff_command_script(&tmp_home, "todo-42", &dispatched).expect("write script");
+        let raw_bytes = fs::read(&written).expect("read script");
+        #[cfg(target_os = "windows")]
+        {
+            assert_eq!(written.extension().and_then(|e| e.to_str()), Some("ps1"));
+            assert!(raw_bytes.starts_with(&[0xEF, 0xBB, 0xBF]));
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            assert_eq!(
+                written.extension().and_then(|e| e.to_str()),
+                Some("command")
+            );
+            assert!(raw_bytes.starts_with(b"#!/bin/zsh\n"));
+        }
+        let _ = fs::remove_dir_all(&tmp_home);
     }
 
     #[test]

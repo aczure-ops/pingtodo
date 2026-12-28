@@ -1,4 +1,5 @@
-//! macOS Menu Bar tray icon, 4-state health capsule, and minimal context menu.
+//! Cross-platform system tray icon (macOS menu bar / Windows system tray),
+//! 4-state health capsule, and minimal context menu.
 
 use std::sync::Arc;
 
@@ -21,7 +22,7 @@ const MENU_QUIT: &str = "tray_quit";
 /// Maximum half-width display columns for macOS notch-friendly menu bar labels.
 const MAX_NOTCH_COLUMNS: usize = 18;
 
-/// Create and register the macOS menu bar tray icon and minimal right-click menu.
+/// Create and register the system tray icon and minimal right-click menu.
 pub fn setup_tray(app: &AppHandle, state: &Arc<AppState>) -> tauri::Result<()> {
     let open_item = MenuItem::with_id(app, MENU_OPEN_COCKPIT, "展开主控制台", true, None::<&str>)?;
     let rescan_item = MenuItem::with_id(app, MENU_RESCAN, "立即重扫 Worktree", true, None::<&str>)?;
@@ -93,7 +94,7 @@ pub fn setup_tray(app: &AppHandle, state: &Arc<AppState>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Update the macOS menu bar icon, compact notch-safe capsule label, and tooltip.
+/// Update the tray icon, compact notch-safe capsule label (macOS), and tooltip.
 pub fn update_tray_pill(app: &AppHandle, pill: &TrayPillState, icon_only: bool) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;

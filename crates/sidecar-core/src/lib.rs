@@ -55,6 +55,8 @@ impl BrandConfig {
     pub const UNIX_SOCKET_NAME: &'static str = "pingtodo.sock";
     /// Isolated Unix Domain Socket filename used by `--demo` sandbox mode.
     pub const DEMO_UNIX_SOCKET_NAME: &'static str = "pingtodo-demo.sock";
+    /// Windows loopback IPC endpoint descriptor filename inside [`Self::CONFIG_DIR_NAME`].
+    pub const WINDOWS_IPC_ENDPOINT_NAME: &'static str = "ipc-endpoint.json";
     /// Reserved Windows Named Pipe endpoint for v1.1.
     pub const WINDOWS_PIPE_NAME: &'static str = r"\\.\pipe\pingtodo-ipc";
     /// Cross-process sentinel lock file placed alongside `todo-YYYY-MM-DD.md`.
@@ -100,6 +102,11 @@ impl BrandConfig {
     /// Resolve `~/.pingtodo/pingtodo.sock` given a user home directory.
     pub fn unix_socket_path(home_dir: &Path) -> PathBuf {
         Self::config_dir(home_dir).join(Self::UNIX_SOCKET_NAME)
+    }
+
+    /// Resolve `~/.pingtodo/ipc-endpoint.json` given a user home directory (Windows loopback IPC).
+    pub fn windows_ipc_endpoint_path(home_dir: &Path) -> PathBuf {
+        Self::config_dir(home_dir).join(Self::WINDOWS_IPC_ENDPOINT_NAME)
     }
 
     /// Resolve the demo sandbox Unix socket path inside a sandbox root directory.
@@ -314,4 +321,186 @@ pub trait SecretStore: Send + Sync {
 /// Opens a worktree path in an external IDE, terminal, or file manager (strictly read-only).
 pub trait ExternalLauncher: Send + Sync {
     fn open(&self, target: ExternalTarget, path: &Path) -> Result<()>;
+}
+
+// ---------------------------------------------------------------------------
+// Cross-platform Child Process & Local Tool Helpers (Zero Console Flash on Windows)
+// ---------------------------------------------------------------------------
+
+/// Windows `CREATE_NO_WINDOW` process creation flag (`0x08000000`) preventing flashing
+/// `cmd.exe` / `conhost.exe` console windows when spawning background child processes.
+#[cfg(windows)]
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Platform null device path (`NUL` on Windows, `/dev/null` on Unix) for isolating
+/// Git global config and disabling hooks safely across OSes.
+pub const NULL_DEVICE_PATH: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
+
+/// Hardened `-c` Git config override disabling hooks on the current OS.
+pub const HARDENED_HOOKS_PATH_ARG: &str = if cfg!(windows) {
+    "core.hooksPath=NUL"
+} else {
+    "core.hooksPath=/dev/null"
+};
+
+/// Apply `CREATE_NO_WINDOW` on Windows to a `std::process::Command` (no-op on Unix).
+pub fn apply_no_window(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
+/// Apply `CREATE_NO_WINDOW` on Windows to a `tokio::process::Command` (no-op on Unix).
+pub fn apply_no_window_tokio(cmd: &mut tokio::process::Command) -> &mut tokio::process::Command {
+    #[cfg(windows)]
+    {
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
+/// Returns `true` if `path` has a Windows batch script extension (`.cmd` or `.bat`, case-insensitive).
+pub fn is_windows_batch_script(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"))
+}
+
+/// Build a `std::process::Command` for `program` with `CREATE_NO_WINDOW` on Windows,
+/// automatically routing `.cmd` / `.bat` scripts through `cmd.exe /D /C call` on Windows so
+/// paths with spaces and arguments are preserved cleanly.
+pub fn command_for_program(program: &Path) -> std::process::Command {
+    #[cfg(windows)]
+    let mut cmd = if is_windows_batch_script(program) {
+        let mut c = std::process::Command::new("cmd.exe");
+        c.args(["/D", "/C", "call"]).arg(program);
+        c
+    } else {
+        std::process::Command::new(program)
+    };
+    #[cfg(not(windows))]
+    let mut cmd = std::process::Command::new(program);
+
+    apply_no_window(&mut cmd);
+    cmd
+}
+
+/// Resolve the platform `sqlite3` CLI executable path/name.
+///
+/// - macOS: `/usr/bin/sqlite3`
+/// - Windows: `sqlite3.exe`
+/// - Linux / other Unix: `sqlite3`
+pub fn sqlite3_binary_name() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        "/usr/bin/sqlite3"
+    }
+    #[cfg(target_os = "windows")]
+    {
+        "sqlite3.exe"
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    {
+        "sqlite3"
+    }
+}
+
+/// Candidate OpenCode data directories for `home_dir` across Unix (`~/.local/share/opencode`)
+/// and Windows (`%LOCALAPPDATA%\opencode` / `<home>\AppData\Local\opencode`).
+pub fn opencode_data_dirs(home_dir: &Path) -> Vec<PathBuf> {
+    let env_local_appdata = if dirs::home_dir().is_some_and(|real| real == home_dir) {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else {
+        None
+    };
+    opencode_data_dirs_with_local_appdata(home_dir, env_local_appdata.as_deref())
+}
+
+/// Pure testable helper returning ordered OpenCode data directory candidates.
+pub fn opencode_data_dirs_with_local_appdata(
+    home_dir: &Path,
+    local_appdata: Option<&Path>,
+) -> Vec<PathBuf> {
+    let mut dirs = vec![home_dir.join(".local").join("share").join("opencode")];
+    if let Some(local) = local_appdata {
+        let p = local.join("opencode");
+        if !dirs.contains(&p) {
+            dirs.push(p);
+        }
+    }
+    let home_local = home_dir.join("AppData").join("Local").join("opencode");
+    if !dirs.contains(&home_local) {
+        dirs.push(home_local);
+    }
+    dirs
+}
+
+/// Locate an existing `opencode.db` across Unix and Windows OpenCode data directories.
+pub fn find_opencode_db_path(home_dir: &Path) -> Option<PathBuf> {
+    opencode_data_dirs(home_dir)
+        .into_iter()
+        .map(|d| d.join("opencode.db"))
+        .find(|p| p.is_file())
+}
+
+/// Pure testable helper locating `opencode.db` given explicit `home_dir` and optional `LOCALAPPDATA`.
+pub fn resolve_opencode_db_path_with_local_appdata(
+    home_dir: &Path,
+    local_appdata: Option<&Path>,
+) -> Option<PathBuf> {
+    opencode_data_dirs_with_local_appdata(home_dir, local_appdata)
+        .into_iter()
+        .map(|d| d.join("opencode.db"))
+        .find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod process_helper_tests {
+    use super::*;
+
+    #[test]
+    fn windows_batch_script_detection_is_case_insensitive() {
+        assert!(is_windows_batch_script(Path::new("claude.cmd")));
+        assert!(is_windows_batch_script(Path::new("CODEX.CMD")));
+        assert!(is_windows_batch_script(Path::new("tool.bat")));
+        assert!(is_windows_batch_script(Path::new("TOOL.BAT")));
+        assert!(!is_windows_batch_script(Path::new("git.exe")));
+        assert!(!is_windows_batch_script(Path::new("pingtodo")));
+    }
+
+    #[test]
+    fn opencode_db_resolver_checks_unix_and_windows_localappdata_locations() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let home = tmp.path().join("home");
+        let local_appdata = tmp.path().join("CustomLocalAppData");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&local_appdata).unwrap();
+
+        assert!(resolve_opencode_db_path_with_local_appdata(&home, Some(&local_appdata)).is_none());
+
+        // Windows %LOCALAPPDATA%\opencode\opencode.db fallback
+        let win_db = local_appdata.join("opencode").join("opencode.db");
+        std::fs::create_dir_all(win_db.parent().unwrap()).unwrap();
+        std::fs::write(&win_db, b"sqlite").unwrap();
+        assert_eq!(
+            resolve_opencode_db_path_with_local_appdata(&home, Some(&local_appdata)),
+            Some(win_db.clone())
+        );
+
+        // Unix ~/.local/share/opencode/opencode.db takes precedence when present
+        let unix_db = home
+            .join(".local")
+            .join("share")
+            .join("opencode")
+            .join("opencode.db");
+        std::fs::create_dir_all(unix_db.parent().unwrap()).unwrap();
+        std::fs::write(&unix_db, b"sqlite").unwrap();
+        assert_eq!(
+            resolve_opencode_db_path_with_local_appdata(&home, Some(&local_appdata)),
+            Some(unix_db)
+        );
+    }
 }

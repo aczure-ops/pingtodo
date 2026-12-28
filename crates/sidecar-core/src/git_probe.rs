@@ -34,7 +34,7 @@ pub const HARDENED_GIT_ARGS: &[&str] = &[
     "-c",
     "core.fsmonitor=false",
     "-c",
-    "core.hooksPath=/dev/null",
+    crate::HARDENED_HOOKS_PATH_ARG,
     "-c",
     "protocol.file.allow=never",
 ];
@@ -184,6 +184,7 @@ impl ProcessSpawner for StdProcessSpawner {
         use std::time::Instant;
 
         let mut cmd = std::process::Command::new(program);
+        crate::apply_no_window(&mut cmd);
         cmd.args(args)
             .current_dir(cwd)
             .stdin(Stdio::null())
@@ -295,6 +296,7 @@ impl GitProbeEngine {
 
         let args = op.build_full_args();
         let mut cmd = Command::new(&self.config.git_binary);
+        crate::apply_no_window_tokio(&mut cmd);
         cmd.args(&args)
             .current_dir(cwd)
             .stdin(Stdio::null())
@@ -1690,7 +1692,7 @@ mod tests {
                 .env("GIT_COMMITTER_NAME", "Tester")
                 .env("GIT_COMMITTER_EMAIL", "tester@sidecar.local")
                 .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_GLOBAL", crate::NULL_DEVICE_PATH)
                 .output()
                 .expect("spawn git");
             assert!(

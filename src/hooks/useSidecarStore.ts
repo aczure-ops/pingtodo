@@ -43,6 +43,7 @@ import {
   getSafeSuggestedGitCommand,
   matchWorktreeSessions,
 } from "../utils/smartOpen";
+import { defaultGlobalShortcut, pasteShortcutLabel } from "../utils/platform";
 
 // ---------------------------------------------------------------------------
 // Runtime Detection
@@ -275,7 +276,7 @@ function createDemoConfig(): AppConfig {
     max_scan_depth: 5,
     stale_dirty_hours: 24,
     stale_orphan_hours: 72,
-    global_shortcut: "Alt+Shift+T",
+    global_shortcut: defaultGlobalShortcut,
     tray_icon_only: false,
     ignored_worktrees: [],
     git_author_emails: ["founder@opc.dev"],
@@ -1740,7 +1741,7 @@ export function useSidecarStore(): SidecarStore {
         targetAgent === "antigravity" ||
         targetAgent === "cursor" ||
         targetAgent === "dsh"
-          ? `已在 ${agentLabel} 打开项目并复制完整上下文（Cmd+V 即可发送）`
+          ? `已在 ${agentLabel} 打开项目并复制完整上下文（${pasteShortcutLabel} 即可发送）`
           : resumed
             ? `已在 ${agentLabel} 续接原会话（完整上下文已同步复制）`
             : `已在 ${agentLabel} 带完整上下文启动会话`;

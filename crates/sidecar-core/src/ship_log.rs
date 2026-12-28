@@ -229,13 +229,15 @@ pub fn generate_ship_log(opts: &ShipLogOptions) -> Result<ShipLogReport> {
 }
 
 fn read_repo_user_email(git_bin: &Path, repo_path: &Path) -> Option<String> {
-    let output = Command::new(git_bin)
+    let mut cmd = Command::new(git_bin);
+    crate::apply_no_window(&mut cmd);
+    let output = cmd
         .args([
             "--no-optional-locks",
             "-c",
             "core.fsmonitor=false",
             "-c",
-            "core.hooksPath=/dev/null",
+            crate::HARDENED_HOOKS_PATH_ARG,
             "-c",
             "protocol.file.allow=never",
             "-C",
@@ -270,13 +272,15 @@ fn collect_repo_commits(
     window_end_ts: i64,
     allowed_emails: &[String],
 ) -> Vec<ShipLogCommit> {
-    let output = match Command::new(git_bin)
+    let mut cmd = Command::new(git_bin);
+    crate::apply_no_window(&mut cmd);
+    let output = match cmd
         .args([
             "--no-optional-locks",
             "-c",
             "core.fsmonitor=false",
             "-c",
-            "core.hooksPath=/dev/null",
+            crate::HARDENED_HOOKS_PATH_ARG,
             "-c",
             "protocol.file.allow=never",
             "-C",

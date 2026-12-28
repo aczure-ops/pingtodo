@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { AgentConnectPanel } from "./AgentConnectPanel";
+import { defaultGlobalShortcut, isMac } from "../utils/platform";
 import type {
   AgentConnectionStatus,
   AgentKind,
@@ -340,6 +341,7 @@ export function SettingsModal({
                     <input
                       type="text"
                       value={draft.global_shortcut}
+                      placeholder={defaultGlobalShortcut}
                       onChange={(e) =>
                         setDraft((prev) => ({
                           ...prev,
@@ -352,10 +354,12 @@ export function SettingsModal({
                   <div className="flex items-center justify-between rounded-lg border border-[var(--sc-border)] bg-[var(--sc-bg-card)] px-3 py-2">
                     <div>
                       <div className="text-xs font-medium text-[var(--sc-text-primary)]">
-                        极简菜单栏图标
+                        {isMac ? "极简菜单栏图标" : "极简托盘图标"}
                       </div>
                       <div className="text-[10px] text-[var(--sc-text-muted)]">
-                        仅显示红绿灯圆点，隐藏文字
+                        {isMac
+                          ? "仅显示红绿灯圆点，隐藏文字"
+                          : "仅显示状态圆点（悬停查看详情）"}
                       </div>
                     </div>
                     <input
@@ -432,7 +436,9 @@ export function SettingsModal({
 
                       <div className="min-w-0 flex-1 space-y-2.5">
                         <p className="text-[11px] text-[var(--sc-text-muted)] leading-relaxed">
-                          确保手机和这台 Mac 连在同一个 Wi-Fi，扫码后直接打开浏览器即可，无需登录。
+                          {isMac
+                            ? "确保手机和这台 Mac 连在同一个 Wi-Fi，扫码后直接打开浏览器即可，无需登录。"
+                            : "确保手机和这台电脑连在同一个 Wi-Fi，扫码后直接打开浏览器即可，无需登录。"}
                         </p>
                         <div className="rounded border border-[var(--sc-border)] bg-[var(--sc-bg-card)] px-2.5 py-1.5 font-mono-code text-[11px] text-[var(--sc-text-secondary)] break-all">
                           {lanStatus.url}

@@ -15,8 +15,12 @@ env:
 
 jobs:
   check-and-test:
-    name: Build, Lint & Test (macOS)
-    runs-on: macos-latest
+    name: Build, Lint & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,17 +43,33 @@ jobs:
         run: npm ci && npm run build
 
       - name: Check Rust formatting
+        if: matrix.os == 'macos-latest'
         run: cargo fmt --all -- --check
-
-      - name: Run Clippy lints
-        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Run Rust workspace tests
         run: cargo test --workspace
 
-      - name: Verify PingTodo & pingtodo release binaries build
+      - name: Run Clippy lints
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Verify PingTodo GUI release binary builds
+        run: cargo build --release --bin pingtodo-app --features custom-protocol
+
+      - name: Verify pingtodo CLI release binary builds
+        run: cargo build --release --bin pingtodo
+
+      - name: Smoke-test pingtodo CLI (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
         run: |
-          cargo build --release --bin pingtodo-app --features custom-protocol
-          cargo build --release --bin pingtodo
           ./target/release/pingtodo --version
           ./target/release/pingtodo --help
+
+      - name: Smoke-test pingtodo CLI (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\target\release\pingtodo.exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\target\release\pingtodo.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

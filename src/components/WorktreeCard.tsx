@@ -23,6 +23,7 @@ import {
   getSafeSuggestedGitCommand,
   resolveSmartOpenAction,
 } from "../utils/smartOpen";
+import { revealInFileManagerLabel } from "../utils/platform";
 
 export const SOURCE_TOOL_META: Record<
   SourceTool,
@@ -469,7 +470,7 @@ export function WorktreeCard({
                   className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left hover:bg-[var(--mac-accent)] hover:text-white cursor-pointer transition-colors"
                 >
                   <FolderOpen className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                  <span>在访达中显示</span>
+                  <span>{revealInFileManagerLabel}</span>
                 </button>
 
                 <div

@@ -29,7 +29,7 @@ fn run_git(cwd: &Path, args: &[&str]) -> std::process::Output {
         .env("GIT_COMMITTER_NAME", "Test User")
         .env("GIT_COMMITTER_EMAIL", "test@pingtodo.local")
         .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_GLOBAL", sidecar_core::NULL_DEVICE_PATH)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -254,7 +254,7 @@ async fn f1_ut_04_git_lock_zero_contention_stress_test() {
                 .env("GIT_COMMITTER_NAME", "Stress")
                 .env("GIT_COMMITTER_EMAIL", "stress@pingtodo.local")
                 .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_GLOBAL", sidecar_core::NULL_DEVICE_PATH)
                 .output()
                 .expect("spawn git commit");
             assert!(
@@ -287,7 +287,7 @@ async fn f1_ut_05_malicious_fsmonitor_injection_blocked() {
     let mut cfg = fs::read_to_string(&git_config_path).expect("read .git/config");
     cfg.push_str(&format!(
         "\n[core]\n\tfsmonitor = \"touch {}\"\n",
-        marker_file.to_string_lossy()
+        marker_file.to_string_lossy().replace('\\', "/")
     ));
     fs::write(&git_config_path, cfg).expect("write malicious .git/config");
 

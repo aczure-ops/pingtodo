@@ -260,10 +260,10 @@ impl CliContext {
                 ))
             }
             IpcRequest::LanControl { .. } | IpcRequest::GetSnapshot { .. } => {
+                let endpoint = UnixIpcClient::new(self.socket_path.clone()).endpoint_display();
                 Err(SidecarError::DaemonRequired(format!(
-                    "{} desktop daemon is not running (socket: {})",
+                    "{} desktop daemon is not running (endpoint: {endpoint})",
                     BrandConfig::APP_DISPLAY_NAME,
-                    self.socket_path.display()
                 )))
             }
             IpcRequest::AgentHook(_) => Ok(IpcResponse::success(
@@ -279,7 +279,7 @@ fn expand_tilde_with_home(path: &Path, home_dir: &Path) -> PathBuf {
     if raw == "~" {
         return home_dir.to_path_buf();
     }
-    if let Some(rest) = raw.strip_prefix("~/") {
+    if let Some(rest) = raw.strip_prefix("~/").or_else(|| raw.strip_prefix("~\\")) {
         return home_dir.join(rest);
     }
     path.to_path_buf()
@@ -343,13 +343,15 @@ pub fn parse_status_filter(raw: &str) -> Result<Option<TodoStatus>> {
 
 /// Hardened read-only Git helper to detect the current worktree top-level directory.
 pub fn detect_git_toplevel(cwd: &Path) -> Option<PathBuf> {
-    let out = Command::new("git")
+    let mut cmd = Command::new("git");
+    sidecar_core::apply_no_window(&mut cmd);
+    let out = cmd
         .args([
             "--no-optional-locks",
             "-c",
             "core.fsmonitor=false",
             "-c",
-            "core.hooksPath=/dev/null",
+            sidecar_core::HARDENED_HOOKS_PATH_ARG,
             "-c",
             "protocol.file.allow=never",
             "-C",
@@ -378,13 +380,15 @@ pub fn detect_cwd_repo_binding(cwd: &Path) -> Option<RepoBinding> {
     let toplevel = detect_git_toplevel(cwd)?;
     let repo_name = toplevel.file_name().and_then(|s| s.to_str())?.to_string();
 
-    let branch_out = Command::new("git")
+    let mut cmd = Command::new("git");
+    sidecar_core::apply_no_window(&mut cmd);
+    let branch_out = cmd
         .args([
             "--no-optional-locks",
             "-c",
             "core.fsmonitor=false",
             "-c",
-            "core.hooksPath=/dev/null",
+            sidecar_core::HARDENED_HOOKS_PATH_ARG,
             "-c",
             "protocol.file.allow=never",
             "-C",
@@ -423,13 +427,15 @@ pub fn resolve_commit_sha(cwd: &Path, commit_arg: &str) -> Result<String> {
     if !trimmed.eq_ignore_ascii_case("HEAD") {
         return Ok(trimmed.to_string());
     }
-    let out = Command::new("git")
+    let mut cmd = Command::new("git");
+    sidecar_core::apply_no_window(&mut cmd);
+    let out = cmd
         .args([
             "--no-optional-locks",
             "-c",
             "core.fsmonitor=false",
             "-c",
-            "core.hooksPath=/dev/null",
+            sidecar_core::HARDENED_HOOKS_PATH_ARG,
             "-c",
             "protocol.file.allow=never",
             "-C",
