@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "brand_name": "Ping4U",
+  "homepage": "https://ping4u.cc/",
+  "projects": [
+    {
+      "id": "ping4u",
+      "name": "Ping4U",
+      "repo": "l0vest0rm/ping4u",
+      "url": "https://github.com/l0vest0rm/ping4u",
+      "site": "https://ping4u.cc/",
+      "site_label": "ping4u.cc",
+      "status": "public",
+      "summary_zh": "开源 AI 订阅透明比价、API 中转倍率与缓存监测、IP 纯净度体检与报错防封工具箱",
+      "summary_en": "Open-source AI subscription pricing, API relay multiplier & Prompt Cache monitor, IP purity & anti-ban toolkit"
+    },
+    {
+      "id": "pingtodo",
+      "name": "PingTodo",
+      "repo": "aczure-ops/pingtodo",
+      "url": "https://github.com/aczure-ops/pingtodo",
+      "status": "public",
+      "summary_zh": "给多开 AI 编程工具的 macOS 实时待办工作台（交付验收 · 一键回原会话 · 本地 Markdown · 多 Worktree）",
+      "summary_en": "Local-first macOS Todo & live multi-agent / multi-worktree cockpit (Rust + Tauri v2)"
+    },
+    {
+      "id": "mcpruntime",
+      "name": "MCPRuntime",
+      "repo": "",
+      "url": "",
+      "status": "coming_soon",
+      "summary_zh": "纯 C23 单进程 macOS MCP 网关，让 ChatGPT / Gemini 网页端与手机 App 安全操作本机（2 工具省上下文）",
+      "summary_en": "Pure C23 single-process macOS MCP gateway letting ChatGPT / Gemini web & mobile safely operate your Mac"
+    },
+    {
+      "id": "global-ai-pricing-radar",
+      "name": "global-ai-pricing-radar",
+      "repo": "l0vest0rm/global-ai-pricing-radar",
+      "url": "https://github.com/l0vest0rm/global-ai-pricing-radar",
+      "status": "public",
+      "summary_zh": "全球主流 AI 官方订阅跨区价格与动态追踪雷达",
+      "summary_en": "Regional official pricing tracker across major AI subscriptions"
+    },
+    {
+      "id": "ai-api-relay-benchmark",
+      "name": "ai-api-relay-benchmark",
+      "repo": "l0vest0rm/ai-api-relay-benchmark",
+      "url": "https://github.com/l0vest0rm/ai-api-relay-benchmark",
+      "status": "public",
+      "summary_zh": "大模型 API 中转站透明度、倍率与 Prompt Cache 基准评测",
+      "summary_en": "Transparency, multiplier & Prompt Cache benchmarks for LLM API relays"
+    }
+  ]
+}

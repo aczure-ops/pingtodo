@@ -90,6 +90,16 @@ xattr -cr /Applications/PingTodo.app
 
 **PingTodo 做的是「不打扰的旁路副驾」**：你照常在自己习惯的软件里用任何 AI，PingTodo 安静常驻在 macOS 菜单栏，把 **待办清单 + AI 完工验收 + 多仓库红绿灯** 收在一屏里。
 
+### 和同类工具有什么不一样？
+
+| 对比维度 | **PingTodo（旁路副驾）** | 重型多 Agent 编排器<br><sub>Conductor / Vibe Kanban / Superset</sub> | 静态 Markdown 看板<br><sub>Obsidian Kanban / kanban-cli</sub> | 云端项目工单<br><sub>Linear / Notion</sub> |
+| :--- | :---: | :---: | :---: | :---: |
+| **是否劫持你的终端 / IDE** | ✅ 不劫持，照常使用原工具 | ❌ 强行托管终端与沙盒 | ✅ 不劫持 | ✅ 不劫持 |
+| **数据存储格式** | ✅ 每日单文件纯 Markdown（行级无损） | ❌ SQLite 黑盒 | ✅ 本地 Markdown | ❌ 云端私有库 |
+| **穿透感知隐藏 Worktree 脏文件 / 未推送** | ✅ 自动只读雷达（不抢锁） | ✅ 支持 | ❌ 完全感知不到 | ❌ 完全感知不到 |
+| **AI 完工「待你验收」+ 一键回原会话** | ✅ 原生支持 | ⚠️ 仅限自家托管窗口 | ❌ 不支持 | ❌ 不支持 |
+| **免登录 / 零云端依赖 / 体积** | ✅ 纯本地免登录 · `~5 MB` | ⚠️ 多需登录或重型容器 | ✅ 本地运行 | ❌ 强依赖云端账号 |
+
 ---
 
 ## 核心亮点
@@ -167,14 +177,17 @@ cd pingtodo
 
 ## Ping4U 开源家族
 
-PingTodo 是 **[Ping4U](https://ping4u.cc/)** 面向独立开发者与 AI 工程实践者的开源工具家族成员之一：
+PingTodo 是 **[Ping4U](https://ping4u.cc/)** 面向独立开发者与 AI 工程实践者的开源工具家族成员之一（由 [data/open-source-family.json](data/open-source-family.json) 统一维护并跨仓自动同步）：
 
+<!-- PING4U-FAMILY:START -->
 | 项目 | 定位 | 仓库 / 入口 |
 | :--- | :--- | :--- |
 | **Ping4U** | 开源 AI 订阅透明比价、API 中转倍率与缓存监测、IP 纯净度体检与报错防封工具箱 | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
-| **PingTodo** | 给多开 AI 编程工具的 macOS 实时待办与多仓库工作台（本仓库） | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
+| **PingTodo** | 给多开 AI 编程工具的 macOS 实时待办工作台（交付验收 · 一键回原会话 · 本地 Markdown · 多 Worktree）（本仓库） | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
+| **MCPRuntime** | 纯 C23 单进程 macOS MCP 网关，让 ChatGPT / Gemini 网页端与手机 App 安全操作本机（2 工具省上下文） | `即将开源` |
 | **global-ai-pricing-radar** | 全球主流 AI 官方订阅跨区价格与动态追踪雷达 | [l0vest0rm/global-ai-pricing-radar](https://github.com/l0vest0rm/global-ai-pricing-radar) |
 | **ai-api-relay-benchmark** | 大模型 API 中转站透明度、倍率与 Prompt Cache 基准评测 | [l0vest0rm/ai-api-relay-benchmark](https://github.com/l0vest0rm/ai-api-relay-benchmark) |
+<!-- PING4U-FAMILY:END -->
 
 ### 社区致谢
 

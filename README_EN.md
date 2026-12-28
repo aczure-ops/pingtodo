@@ -85,6 +85,16 @@ When you run multiple **Antigravity, Claude Code, Codex, and Cursor** sessions a
 - **Collapsible Multi-Worktree Git Radar**: Hardened read-only probe (`--no-optional-locks`, `core.fsmonitor=false`, 3s timeout) watches main repos and hidden `.claude/worktrees/` / `.codex/worktrees/` without fighting agents for `.git/index.lock`.
 - **Solo Builder Essentials**: Global menu bar popover (`⌥⇧T`), 04:00 AM logical day rollover with 3-day carryover triage, one-click same-Wi-Fi mobile read-only QR dashboard, optional daily ops alert bar, and instant deterministic evening Ship Log.
 
+### How PingTodo Compares
+
+| Dimension | **PingTodo (Sidecar Cockpit)** | Heavy Agent Orchestrators<br><sub>Conductor / Vibe Kanban / Superset</sub> | Static Markdown Boards<br><sub>Obsidian Kanban / kanban-cli</sub> | Cloud Trackers<br><sub>Linear / Notion</sub> |
+| :--- | :---: | :---: | :---: | :---: |
+| **Terminal / IDE Hijacking** | ✅ Non-intrusive sidecar | ❌ Takes over PTY / sandboxes | ✅ Non-intrusive | ✅ Non-intrusive |
+| **Source of Truth** | ✅ Daily pure GFM Markdown | ❌ SQLite black box | ✅ Local Markdown | ❌ Cloud database |
+| **Hidden Worktree Git Radar** | ✅ Hardened read-only probe | ✅ Supported | ❌ Blind to Git/worktrees | ❌ Blind to local Git |
+| **AI Delivery Inbox &amp; Return to Session** | ✅ Native across agents | ⚠️ Own managed sessions only | ❌ None | ❌ None |
+| **Account-Free &amp; Footprint** | ✅ 100% local · `~5 MB` | ⚠️ Heavy / login required | ✅ Local | ❌ Cloud login required |
+
 ---
 
 ## CLI & Architecture
@@ -128,12 +138,15 @@ cd pingtodo
 
 ## Ping4U Open-Source Family
 
+<!-- PING4U-FAMILY:START -->
 | Project | Focus | Links |
 | :--- | :--- | :--- |
-| **Ping4U** | Open-source AI subscription pricing, API relay multiplier &amp; Prompt Cache monitor, IP purity &amp; anti-ban toolkit | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
-| **PingTodo** | Local-first macOS Todo &amp; live multi-agent / multi-worktree cockpit (this repo) | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
+| **Ping4U** | Open-source AI subscription pricing, API relay multiplier & Prompt Cache monitor, IP purity & anti-ban toolkit | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
+| **PingTodo** | Local-first macOS Todo & live multi-agent / multi-worktree cockpit (Rust + Tauri v2) (this repo) | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
+| **MCPRuntime** | Pure C23 single-process macOS MCP gateway letting ChatGPT / Gemini web & mobile safely operate your Mac | `Coming Soon` |
 | **global-ai-pricing-radar** | Regional official pricing tracker across major AI subscriptions | [l0vest0rm/global-ai-pricing-radar](https://github.com/l0vest0rm/global-ai-pricing-radar) |
-| **ai-api-relay-benchmark** | Transparency, multiplier &amp; Prompt Cache benchmarks for LLM API relays | [l0vest0rm/ai-api-relay-benchmark](https://github.com/l0vest0rm/ai-api-relay-benchmark) |
+| **ai-api-relay-benchmark** | Transparency, multiplier & Prompt Cache benchmarks for LLM API relays | [l0vest0rm/ai-api-relay-benchmark](https://github.com/l0vest0rm/ai-api-relay-benchmark) |
+<!-- PING4U-FAMILY:END -->
 
 ---
 

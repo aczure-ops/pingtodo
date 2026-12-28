@@ -1,0 +1,46 @@
+name: Sync Ping4U Open-Source Family
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "data/open-source-family.json"
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sync family table in README files
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          FAMILY_MANIFEST_URL: https://raw.githubusercontent.com/aczure-ops/pingtodo/main/data/open-source-family.json
+        run: |
+          if [ -f scripts/sync-family.mjs ] && [ -f data/open-source-family.json ]; then
+            node scripts/sync-family.mjs --local --repo "$GITHUB_REPOSITORY"
+          else
+            curl -fsSL https://raw.githubusercontent.com/aczure-ops/pingtodo/main/scripts/sync-family.mjs | node --input-type=module - --repo "$GITHUB_REPOSITORY"
+          fi
+
+      - name: Commit and push if updated
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git add README.md README_EN.md README.en.md 2>/dev/null || true
+            git commit -m "docs: sync Ping4U open-source family table"
+            git push
+          fi
