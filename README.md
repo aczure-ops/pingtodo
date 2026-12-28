@@ -135,6 +135,26 @@ xattr -cr /Applications/PingTodo.app
 
 ---
 
+## 它是怎么做到零打扰实时更新的？
+
+**不劫持终端、不录屏、不传云端，所有同步全部发生在你本机：**
+
+```mermaid
+flowchart LR
+  A["Obsidian / VS Code 编辑 todo.md"] -->|"文件监听 + SHA-256 去重"| E["PingTodo 本地核心 (Rust)"]
+  B["6 款 AI 工具 (MCP / Hooks / 只读会话指纹)"] -->|"Unix Socket + mtime 指纹"| E
+  C["多仓库 & 隐藏 Worktree (.git/HEAD, index)"] -->|"硬化只读探针 (不抢锁)"| E
+  E -->|"单行无损落盘 + 排他锁"| F["todo-YYYY-MM-DD.md"]
+  E -->|"事件实时推送"| G["桌面主窗 · 菜单栏红绿灯 · 局域网手机 SSE"]
+```
+
+- **待办清单双向秒级同步（不毁排版、不冲突）**：无论是在 PingTodo 勾选、在 Obsidian / VS Code 保存，还是 AI 通过 `pingtodo mcp` / CLI 改状态（经本机 `~/.pingtodo/pingtodo.sock`），全部走同一把**文件排他锁 + 单行无损替换 + 原子重命名**，并用 **SHA-256 哈希守卫**屏蔽自写回环，改完毫秒级刷新桌面窗与菜单栏。
+- **「待你验收」实时捕获（推 + 轻量指纹）**：Claude Code / Codex / Cursor 在收工时通过官方 `Stop` Hook 秒级推入；Antigravity / DSH / OpenCode 则只比对本地会话目录与 `opencode.db-wal` 的 `mtime + 文件大小` 指纹——**没变动时不读任何文件内容**，有变动才增量只读解析。
+- **多 Worktree 雷达（按需探测、绝不抢锁）**：只监听 `.git/HEAD`、`index` 等核心元数据变化，按需触发硬化只读 `git status`（强制 `--no-optional-locks`、`core.fsmonitor=false`、`3s` 超时），去抖后差分更新界面，绝不和正在提交代码的 AI 抢 `.git/index.lock`。
+- **同 Wi-Fi 手机看盘（单向 SSE 实时推）**：开启局域网看盘后，桌面端通过 **SSE（Server-Sent Events）** 将状态实时推到手机浏览器，服务端物理上不存在任何写接口。
+
+---
+
 ## 命令行与架构说明
 
 <details>

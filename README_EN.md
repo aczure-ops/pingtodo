@@ -130,6 +130,26 @@ xattr -cr /Applications/PingTodo.app
 
 ---
 
+## How Zero-Intrusion Real-Time Sync Works
+
+**No hijacked terminals, no screen capture, and zero cloud uploads — everything runs locally on your Mac:**
+
+```mermaid
+flowchart LR
+  A["Obsidian / VS Code editing todo.md"] -->|"FS watch + SHA-256 guard"| E["PingTodo Local Engine (Rust)"]
+  B["6 AI Agents (MCP / Hooks / Read-Only Sessions)"] -->|"Unix Socket + mtime fingerprint"| E
+  C["Repos & Hidden Worktrees (.git/HEAD, index)"] -->|"Hardened read-only probe"| E
+  E -->|"Exclusive lock + single-line patch"| F["todo-YYYY-MM-DD.md"]
+  E -->|"Live event push"| G["Cockpit · Menu Bar · Same-Wi-Fi SSE"]
+```
+
+- **Bidirectional Markdown Sync (Lossless & Conflict-Free)**: UI clicks, Obsidian/VS Code saves, and agent `pingtodo mcp` / CLI calls (via `~/.pingtodo/pingtodo.sock`) all pass through one **OS exclusive file lock + single-line lossless patcher + atomic rename**, with a **SHA-256 self-write guard** to prevent feedback loops.
+- **Waiting-on-You Delivery Capture (Push + Lightweight Fingerprint)**: Claude Code, Codex, and Cursor push stop events over the local Unix socket; Antigravity, DSH, and OpenCode are checked via lightweight `mtime + size` directory/`opencode.db-wal` fingerprints — **zero file contents are read unless something actually changed**.
+- **Lock-Free Multi-Worktree Radar**: Watches lightweight `.git/HEAD` and `index` metadata changes and runs hardened read-only `git status` (`--no-optional-locks`, `core.fsmonitor=false`, `3s` timeout), pushing debounced diffs without ever colliding with active agents on `.git/index.lock`.
+- **Same-Wi-Fi Mobile View (Read-Only SSE)**: Streams live state over Server-Sent Events to any phone browser on your LAN with zero write endpoints exposed.
+
+---
+
 ## CLI & Architecture
 
 <details>
