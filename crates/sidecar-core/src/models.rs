@@ -38,6 +38,9 @@ pub enum SourceTool {
     VibeKanban,
     GrokBuild,
     Cursor,
+    Dsh,
+    #[serde(rename = "opencode")]
+    OpenCode,
     GitCli,
 }
 
@@ -350,6 +353,9 @@ pub enum ExternalTarget {
     Codex,
     ClaudeCode,
     Cursor,
+    Dsh,
+    #[serde(rename = "opencode")]
+    OpenCode,
     Vscode,
     Terminal,
     Finder,
@@ -444,6 +450,11 @@ pub enum ReviewItemSource {
     CodexHook,
     CodexSession,
     CursorHook,
+    DshSession,
+    #[serde(rename = "opencode_session")]
+    OpenCodeSession,
+    #[serde(rename = "opencode_hook")]
+    OpenCodeHook,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -834,6 +845,9 @@ pub enum AgentKind {
     Codex,
     Cursor,
     Antigravity,
+    Dsh,
+    #[serde(rename = "opencode")]
+    OpenCode,
 }
 
 impl AgentKind {
@@ -844,6 +858,8 @@ impl AgentKind {
             Self::Codex => "codex",
             Self::Cursor => "cursor",
             Self::Antigravity => "antigravity",
+            Self::Dsh => "dsh",
+            Self::OpenCode => "opencode",
         }
     }
 
@@ -854,6 +870,8 @@ impl AgentKind {
             Self::Codex => "Codex CLI",
             Self::Cursor => "Cursor",
             Self::Antigravity => "Antigravity",
+            Self::Dsh => "DSH",
+            Self::OpenCode => "OpenCode",
         }
     }
 
@@ -864,6 +882,8 @@ impl AgentKind {
             "codex" | "codex_cli" | "codex-cli" => Some(Self::Codex),
             "cursor" => Some(Self::Cursor),
             "antigravity" | "agy" => Some(Self::Antigravity),
+            "dsh" | "deepseek" | "deepseek-harness" | "deepseek_harness" => Some(Self::Dsh),
+            "opencode" | "open_code" | "open-code" => Some(Self::OpenCode),
             _ => None,
         }
     }

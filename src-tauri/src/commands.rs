@@ -527,6 +527,30 @@ pub fn cmd_open_external(
                     )
                 }
             }
+            ExternalTarget::Dsh => {
+                if macos_app_exists("DeepSeek Harness") {
+                    spawn_detached(
+                        "open",
+                        &[
+                            "-a".as_ref(),
+                            "DeepSeek Harness".as_ref(),
+                            resolved.as_os_str(),
+                        ],
+                    )
+                } else {
+                    open_in_macos_terminal(&resolved)
+                }
+            }
+            ExternalTarget::OpenCode => {
+                if macos_app_exists("OpenCode") {
+                    spawn_detached(
+                        "open",
+                        &["-a".as_ref(), "OpenCode".as_ref(), resolved.as_os_str()],
+                    )
+                } else {
+                    open_in_preferred_terminal(&resolved)
+                }
+            }
             ExternalTarget::Vscode => {
                 if let Some(cli) = find_cli("code") {
                     spawn_detached(&cli, &[resolved.as_os_str()])
@@ -1025,6 +1049,8 @@ pub fn cmd_resolve_waiting_review(
         ReviewItemSource::ClaudeCodeHook => AgentKind::ClaudeCode,
         ReviewItemSource::CodexHook | ReviewItemSource::CodexSession => AgentKind::Codex,
         ReviewItemSource::CursorHook => AgentKind::Cursor,
+        ReviewItemSource::DshSession => AgentKind::Dsh,
+        ReviewItemSource::OpenCodeSession | ReviewItemSource::OpenCodeHook => AgentKind::OpenCode,
     };
     let agent_tag = origin_agent.cli_slug();
     let repo_binding = item.repo_name.map(|repo| RepoBinding {
@@ -1110,6 +1136,8 @@ pub async fn cmd_focus_review_session(
         ReviewItemSource::ClaudeCodeHook => AgentKind::ClaudeCode,
         ReviewItemSource::CodexHook | ReviewItemSource::CodexSession => AgentKind::Codex,
         ReviewItemSource::CursorHook => AgentKind::Cursor,
+        ReviewItemSource::DshSession => AgentKind::Dsh,
+        ReviewItemSource::OpenCodeSession | ReviewItemSource::OpenCodeHook => AgentKind::OpenCode,
     };
 
     match origin_agent {
@@ -1185,6 +1213,61 @@ pub async fn cmd_focus_review_session(
                 matched_session: None,
                 copied_search_query: None,
             })
+        }
+        AgentKind::Dsh => {
+            let copied = copy_text_to_clipboard(&item.title).is_ok();
+            focus_macos_app("DeepSeek Harness")?;
+            Ok(HandoffResult {
+                agent: AgentKind::Dsh,
+                agent_label: "DSH".to_string(),
+                resumed_session: true,
+                copied_prompt: copied,
+                message: format!("已切回 DSH（DeepSeek Harness）桌面端，原会话「{}」", item.title),
+                matched_session: None,
+                copied_search_query: Some(item.title.clone()),
+            })
+        }
+        AgentKind::OpenCode => {
+            let home_dir = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+            let opencode_cli_dir = resolve_opencode_cli_dir(&state, &home_dir);
+            if opencode_cli_dir.is_some() && item.session_id.is_some() {
+                let working_dir = item
+                    .target_path
+                    .as_deref()
+                    .map(PathBuf::from)
+                    .filter(|p| p.is_dir())
+                    .unwrap_or_else(|| home_dir.clone());
+                let script = build_handoff_command_script(
+                    AgentKind::OpenCode,
+                    &working_dir,
+                    item.session_id.as_deref(),
+                    &item.title,
+                    opencode_cli_dir.as_deref(),
+                );
+                let script_path = write_handoff_command_script(&home_dir, &item.id, &script)?;
+                launch_handoff_command_script(&script_path)?;
+                Ok(HandoffResult {
+                    agent: AgentKind::OpenCode,
+                    agent_label: "OpenCode".to_string(),
+                    resumed_session: true,
+                    copied_prompt: false,
+                    message: format!("已在终端用 OpenCode 精确续接原会话「{}」", item.title),
+                    matched_session: None,
+                    copied_search_query: None,
+                })
+            } else {
+                let copied = copy_text_to_clipboard(&item.title).is_ok();
+                focus_macos_app("OpenCode")?;
+                Ok(HandoffResult {
+                    agent: AgentKind::OpenCode,
+                    agent_label: "OpenCode".to_string(),
+                    resumed_session: false,
+                    copied_prompt: copied,
+                    message: format!("已切回 OpenCode 桌面端，原会话「{}」", item.title),
+                    matched_session: None,
+                    copied_search_query: Some(item.title.clone()),
+                })
+            }
         }
     }
 }
@@ -1362,6 +1445,8 @@ pub async fn cmd_handoff_todo_to_agent(
         AgentKind::Codex => "Codex".to_string(),
         AgentKind::Antigravity => "Antigravity".to_string(),
         AgentKind::Cursor => "Cursor".to_string(),
+        AgentKind::Dsh => "DSH".to_string(),
+        AgentKind::OpenCode => "OpenCode".to_string(),
     };
 
     // 4. Resolve working directory (and whether a repository matched).
@@ -1412,6 +1497,21 @@ pub async fn cmd_handoff_todo_to_agent(
         .iter()
         .any(|t| t.name == "claude");
 
+    let opencode_cli_path = env_report
+        .detected_agents
+        .iter()
+        .find(|t| t.name == "opencode")
+        .map(|t| PathBuf::from(&t.path))
+        .or_else(|| {
+            let candidate = home_dir.join(".opencode/bin/opencode");
+            candidate.is_file().then_some(candidate)
+        });
+
+    #[cfg(target_os = "macos")]
+    let has_opencode_gui = macos_app_exists("OpenCode");
+    #[cfg(not(target_os = "macos"))]
+    let has_opencode_gui = false;
+
     let agy_cli_path = env_report
         .detected_agents
         .iter()
@@ -1456,10 +1556,17 @@ pub async fn cmd_handoff_todo_to_agent(
             .and_then(|t| Path::new(&t.path).parent())
             .map(|p| p.to_string_lossy().into_owned())
             .or_else(|| {
-                agy_cli_path
-                    .as_ref()
-                    .and_then(|p| p.parent())
-                    .map(|p| p.to_string_lossy().into_owned())
+                if target_agent == AgentKind::OpenCode {
+                    opencode_cli_path
+                        .as_ref()
+                        .and_then(|p| p.parent())
+                        .map(|p| p.to_string_lossy().into_owned())
+                } else {
+                    agy_cli_path
+                        .as_ref()
+                        .and_then(|p| p.parent())
+                        .map(|p| p.to_string_lossy().into_owned())
+                }
             });
 
         let script_content = build_handoff_command_script(
@@ -1526,6 +1633,7 @@ pub async fn cmd_handoff_todo_to_agent(
             }
 
             if matches!(target_agent, AgentKind::ClaudeCode | AgentKind::Codex)
+                || (target_agent == AgentKind::OpenCode && opencode_cli_path.is_some())
                 || (target_agent == AgentKind::Antigravity && agy_cli_path.is_some())
             {
                 return launch_cli(None);
@@ -1545,7 +1653,10 @@ pub async fn cmd_handoff_todo_to_agent(
         HandoffMode::CliResume => {
             if matches!(
                 target_agent,
-                AgentKind::ClaudeCode | AgentKind::Codex | AgentKind::Antigravity
+                AgentKind::ClaudeCode
+                    | AgentKind::Codex
+                    | AgentKind::Antigravity
+                    | AgentKind::OpenCode
             ) {
                 return launch_cli(resume_session_id.as_deref());
             }
@@ -1663,6 +1774,50 @@ pub async fn cmd_handoff_todo_to_agent(
                     copied_search_query: None,
                 })
             }
+            AgentKind::Dsh => {
+                let copied_prompt = copy_text_to_clipboard(&handoff_prompt).is_ok();
+                focus_macos_app("DeepSeek Harness")?;
+                let message = if let Some(ref m) = matched_for_target {
+                    format!("已切回 DSH（DeepSeek Harness）桌面端，原会话「{}」（上下文已复制）", m.title)
+                } else {
+                    "已切回 DSH（DeepSeek Harness）桌面端（上下文已复制，Cmd+V 即可发送）".to_string()
+                };
+                Ok(HandoffResult {
+                    agent: target_agent,
+                    agent_label,
+                    resumed_session: matched_for_target.is_some(),
+                    copied_prompt,
+                    message,
+                    matched_session,
+                    copied_search_query: matched_for_target.as_ref().map(|m| m.search_query.clone()),
+                })
+            }
+            AgentKind::OpenCode => {
+                if opencode_cli_path.is_some() && resume_session_id.is_some() {
+                    return launch_cli(resume_session_id.as_deref());
+                }
+                if has_opencode_gui {
+                    let copied_prompt = copy_text_to_clipboard(&handoff_prompt).is_ok();
+                    focus_macos_app("OpenCode")?;
+                    let message = if let Some(ref m) = matched_for_target {
+                        format!("已切回 OpenCode 桌面端，原会话「{}」（上下文已复制）", m.title)
+                    } else {
+                        "已切回 OpenCode 桌面端（上下文已复制，Cmd+V 即可发送）".to_string()
+                    };
+                    return Ok(HandoffResult {
+                        agent: target_agent,
+                        agent_label,
+                        resumed_session: matched_for_target.is_some(),
+                        copied_prompt,
+                        message,
+                        matched_session,
+                        copied_search_query: matched_for_target
+                            .as_ref()
+                            .map(|m| m.search_query.clone()),
+                    });
+                }
+                launch_cli(resume_session_id.as_deref())
+            }
         },
     }
 }
@@ -1706,7 +1861,7 @@ pub fn build_gui_deeplink_url(agent: AgentKind, handoff_prompt: &str) -> Option<
             "cursor://anysphere.cursor-deeplink/prompt?text={encoded}"
         )),
         AgentKind::ClaudeCode => Some(format!("claude://claude.ai/new?q={encoded}")),
-        AgentKind::Codex => None,
+        AgentKind::Codex | AgentKind::Dsh | AgentKind::OpenCode => None,
     }
 }
 
@@ -1914,7 +2069,17 @@ pub fn build_handoff_command_script(
                 script.push_str(&format!("'agy' -i {quoted_prompt}\n"));
             }
         }
-        AgentKind::Cursor => {}
+        AgentKind::OpenCode => {
+            if let Some(sid) = sid_opt {
+                let quoted_sid = posix_single_quote(sid);
+                script.push_str(&format!(
+                    "'opencode' --session {quoted_sid} || 'opencode' --prompt {quoted_prompt}\n"
+                ));
+            } else {
+                script.push_str(&format!("'opencode' --prompt {quoted_prompt}\n"));
+            }
+        }
+        AgentKind::Cursor | AgentKind::Dsh => {}
     }
 
     script.push_str("export SHELL=\"${SHELL:-/bin/zsh}\"\n");
@@ -2061,6 +2226,23 @@ fn launch_ide_agent(
                     spawn_detached("open", &[target_path.as_os_str()])
                 }
             }
+            AgentKind::Dsh => {
+                if macos_app_exists("DeepSeek Harness") {
+                    spawn_detached("open", &["-a".as_ref(), "DeepSeek Harness".as_ref()])
+                } else {
+                    spawn_detached("open", &[target_path.as_os_str()])
+                }
+            }
+            AgentKind::OpenCode => {
+                if macos_app_exists("OpenCode") {
+                    spawn_detached(
+                        "open",
+                        &["-a".as_ref(), "OpenCode".as_ref(), target_path.as_os_str()],
+                    )
+                } else {
+                    open_in_preferred_terminal(target_path)
+                }
+            }
             AgentKind::ClaudeCode | AgentKind::Codex => open_in_preferred_terminal(target_path),
         }
     }
@@ -2147,6 +2329,8 @@ pub(crate) fn resolve_handoff_agent(
         AgentKind::ClaudeCode,
         AgentKind::Codex,
         AgentKind::Antigravity,
+        AgentKind::Dsh,
+        AgentKind::OpenCode,
         AgentKind::Cursor,
     ];
     for candidate in priority_order {
@@ -2169,11 +2353,30 @@ pub(crate) fn resolve_handoff_agent(
     AgentKind::ClaudeCode
 }
 
+fn resolve_opencode_cli_dir(state: &Arc<AppState>, home_dir: &Path) -> Option<String> {
+    if let Ok(report) = state.env_report.read() {
+        if let Some(tool) = report.detected_agents.iter().find(|t| t.name == "opencode") {
+            if let Some(parent) = Path::new(&tool.path).parent() {
+                return Some(parent.to_string_lossy().into_owned());
+            }
+        }
+    }
+    let local_bin = home_dir.join(".opencode").join("bin").join("opencode");
+    if local_bin.is_file() {
+        return local_bin
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned());
+    }
+    None
+}
+
 fn source_tool_to_agent_kind(tool: SourceTool) -> Option<AgentKind> {
     match tool {
         SourceTool::ClaudeCode => Some(AgentKind::ClaudeCode),
         SourceTool::Codex => Some(AgentKind::Codex),
         SourceTool::Cursor => Some(AgentKind::Cursor),
+        SourceTool::Dsh => Some(AgentKind::Dsh),
+        SourceTool::OpenCode => Some(AgentKind::OpenCode),
         SourceTool::MainWorktree
         | SourceTool::VibeKanban
         | SourceTool::GrokBuild

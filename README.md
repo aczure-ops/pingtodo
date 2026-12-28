@@ -9,7 +9,7 @@
 
 <p align="center">
   <strong>给多开 AI 编程工具的 macOS 实时待办工作台</strong><br>
-  一个 <code>5 MB</code> 本地原生小工具，管住你的 <b>Antigravity · Claude Code · Codex · Cursor</b> 交付验收、多仓库进度与每日 Markdown 清单
+  一个 <code>5 MB</code> 本地原生小工具，管住你的 <b>Antigravity · Claude Code · Codex · Cursor · DSH · OpenCode</b> 交付验收、多仓库进度与每日 Markdown 清单
 </p>
 
 <p align="center">
@@ -73,7 +73,7 @@ xattr -cr /Applications/PingTodo.app
 
 4. 双击打开 **PingTodo**：
    - **想直接看真实效果**：在引导页一键切入 **演示模式**，5 秒体验完整工作台，不碰你本机任何文件；
-   - **正式接入自己项目**：选中你的代码目录与笔记目录，点一下授权已安装的 **Antigravity / Claude Code / Codex / Cursor** 即可无感同步。
+   - **正式接入自己项目**：选中你的代码目录与笔记目录，点一下授权已安装的 **Antigravity / Claude Code / Codex / Cursor / DSH / OpenCode** 即可无感同步。
 
 > Intel Mac 或想从源码自己编？见下方 [从源码构建](#从源码构建)。
 
@@ -81,7 +81,7 @@ xattr -cr /Applications/PingTodo.app
 
 ## 它到底解决什么痛点？
 
-当你同时开着 **Antigravity、Claude Code、Codex、Cursor** 并行推进几个项目时，最让人头疼的早就不是“AI 写不出来”，而是：
+当你同时开着 **Antigravity、Claude Code、Codex、Cursor、DSH、OpenCode** 并行推进几个项目时，最让人头疼的早就不是“AI 写不出来”，而是：
 
 - **后台跑完忘了验收**：开了一排窗口，哪个会话刚改完代码、哪个产出文档在等你拍板，根本顾不过来；
 - **到处找刚才那个会话**：待办写着“修 XX 告警”，想继续聊却找不到原来在哪个窗口聊的，只能硬着头皮重开新对话；

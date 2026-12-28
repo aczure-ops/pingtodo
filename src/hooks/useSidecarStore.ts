@@ -337,6 +337,22 @@ function createDemoAgentConnectors(): AgentConnectionStatus[] {
       hooks_connected: false,
       status_detail: "已检测到，待授权接入",
     },
+    {
+      agent: "dsh",
+      installed: true,
+      cli_path: null,
+      mcp_connected: false,
+      hooks_connected: false,
+      status_detail: "已检测到，待授权接入",
+    },
+    {
+      agent: "opencode",
+      installed: true,
+      cli_path: "~/.opencode/bin/opencode",
+      mcp_connected: false,
+      hooks_connected: false,
+      status_detail: "已检测到，待授权接入",
+    },
   ];
 }
 
@@ -1693,9 +1709,15 @@ export function useSidecarStore(): SidecarStore {
             ? "Codex"
             : targetAgent === "antigravity"
               ? "Antigravity"
-              : "Cursor";
+              : targetAgent === "dsh"
+                ? "DSH"
+                : targetAgent === "opencode"
+                  ? "OpenCode"
+                  : "Cursor";
       const resumed =
-        (targetAgent === "claude_code" || targetAgent === "codex") &&
+        (targetAgent === "claude_code" ||
+          targetAgent === "codex" ||
+          targetAgent === "opencode") &&
         item.origin_agent === targetAgent &&
         Boolean(item.origin_session_id);
 
@@ -1715,7 +1737,9 @@ export function useSidecarStore(): SidecarStore {
       }
 
       const message =
-        targetAgent === "antigravity" || targetAgent === "cursor"
+        targetAgent === "antigravity" ||
+        targetAgent === "cursor" ||
+        targetAgent === "dsh"
           ? `已在 ${agentLabel} 打开项目并复制完整上下文（Cmd+V 即可发送）`
           : resumed
             ? `已在 ${agentLabel} 续接原会话（完整上下文已同步复制）`
@@ -2044,13 +2068,19 @@ export function useSidecarStore(): SidecarStore {
       if (action === "promote" && target) {
         const newId = `t-${Math.random().toString(16).slice(2, 6)}`;
         const originAgent: AgentKind =
-          target.source === "antigravity_artifact"
+          target.source === "antigravity_artifact" ||
+          target.source === "antigravity_conversation"
             ? "antigravity"
             : target.source === "claude_code_hook"
               ? "claude_code"
               : target.source === "cursor_hook"
                 ? "cursor"
-                : "codex";
+                : target.source === "dsh_session"
+                  ? "dsh"
+                  : target.source === "opencode_session" ||
+                      target.source === "opencode_hook"
+                    ? "opencode"
+                    : "codex";
         const tag =
           originAgent === "claude_code" ? "claude" : originAgent;
         const displayTitle = target.title.startsWith("[验收]")
@@ -2374,11 +2404,15 @@ export function useSidecarStore(): SidecarStore {
         return updated;
       }
       await new Promise((r) => setTimeout(r, 260));
-      const supportsHooks = agent !== "antigravity";
+      const supportsHooks =
+        agent !== "antigravity" && agent !== "dsh" && agent !== "opencode";
       const updated: AgentConnectionStatus = {
         agent,
         installed: true,
-        cli_path: agent === "antigravity" ? null : `/usr/local/bin/${agent}`,
+        cli_path:
+          agent === "antigravity" || agent === "dsh"
+            ? null
+            : `/usr/local/bin/${agent}`,
         mcp_connected: true,
         hooks_connected: supportsHooks,
         status_detail: supportsHooks ? "MCP 与 Hooks 已就绪" : "MCP 已就绪",
@@ -2409,7 +2443,10 @@ export function useSidecarStore(): SidecarStore {
       const updated: AgentConnectionStatus = {
         agent,
         installed: true,
-        cli_path: agent === "antigravity" ? null : `/usr/local/bin/${agent}`,
+        cli_path:
+          agent === "antigravity" || agent === "dsh"
+            ? null
+            : `/usr/local/bin/${agent}`,
         mcp_connected: false,
         hooks_connected: false,
         status_detail: "已断开连接",

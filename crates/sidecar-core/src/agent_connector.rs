@@ -1,5 +1,5 @@
 //! Zero-friction official protocol connector for local coding agents
-//! (Claude Code, Codex CLI, Cursor, Antigravity).
+//! (Claude Code, Codex CLI, Cursor, Antigravity, DSH, OpenCode).
 //!
 //! All existing JSON files are backed up to `<file>.sidecar.bak` before modification and
 //! written atomically via temp-file + rename so user configurations are never corrupted.
@@ -35,6 +35,8 @@ pub fn detect_all_agents(
         AgentKind::Codex,
         AgentKind::Cursor,
         AgentKind::Antigravity,
+        AgentKind::Dsh,
+        AgentKind::OpenCode,
     ]
     .into_iter()
     .map(|agent| detect_agent(agent, env_report, home_dir))
@@ -52,6 +54,8 @@ pub fn detect_agent(
         AgentKind::Codex => detect_codex(env_report, home_dir),
         AgentKind::Cursor => detect_cursor(env_report, home_dir),
         AgentKind::Antigravity => detect_antigravity(env_report, home_dir),
+        AgentKind::Dsh => detect_dsh(env_report, home_dir),
+        AgentKind::OpenCode => detect_opencode(env_report, home_dir),
     }
 }
 
@@ -71,6 +75,8 @@ pub fn connect_agent(
         AgentKind::Codex => connect_codex(&tb_str, env_report, home_dir)?,
         AgentKind::Cursor => connect_cursor(&tb_str, home_dir)?,
         AgentKind::Antigravity => connect_antigravity(&tb_str, home_dir)?,
+        AgentKind::Dsh => connect_dsh(&tb_str, home_dir)?,
+        AgentKind::OpenCode => connect_opencode(&tb_str, home_dir)?,
     }
 
     Ok(detect_agent(agent, env_report, home_dir))
@@ -87,6 +93,8 @@ pub fn disconnect_agent(
         AgentKind::Codex => disconnect_codex(env_report, home_dir)?,
         AgentKind::Cursor => disconnect_cursor(home_dir)?,
         AgentKind::Antigravity => disconnect_antigravity(home_dir)?,
+        AgentKind::Dsh => disconnect_dsh(home_dir)?,
+        AgentKind::OpenCode => disconnect_opencode(home_dir)?,
     }
 
     Ok(detect_agent(agent, env_report, home_dir))
@@ -171,6 +179,91 @@ fn detect_antigravity(env_report: &EnvSelfCheckReport, home_dir: &Path) -> Agent
 
     AgentConnectionStatus {
         agent: AgentKind::Antigravity,
+        installed,
+        cli_path,
+        mcp_connected,
+        hooks_connected,
+        status_detail,
+    }
+}
+
+fn is_real_user_home(home_dir: &Path) -> bool {
+    dirs::home_dir().is_some_and(|real| real == home_dir)
+}
+
+fn macos_bundle_installed(app_name: &str, home_dir: &Path) -> bool {
+    if !is_real_user_home(home_dir) {
+        return false;
+    }
+    Path::new("/Applications")
+        .join(format!("{app_name}.app"))
+        .exists()
+        || home_dir
+            .join("Applications")
+            .join(format!("{app_name}.app"))
+            .exists()
+}
+
+fn resolve_dsh_patch_path(home_dir: &Path) -> PathBuf {
+    let desktop = home_dir
+        .join(".dsh")
+        .join("profiles")
+        .join("desktop")
+        .join("cordis.patch.yml");
+    if desktop.exists() || desktop.parent().is_some_and(|p| p.exists()) {
+        return desktop;
+    }
+    let web = home_dir
+        .join(".dsh")
+        .join("profiles")
+        .join("web")
+        .join("cordis.patch.yml");
+    if web.exists() || web.parent().is_some_and(|p| p.exists()) {
+        return web;
+    }
+    desktop
+}
+
+fn detect_dsh(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConnectionStatus {
+    let cli_path = find_cli_in_report(env_report, &["dsh"]);
+    let dsh_dir = home_dir.join(".dsh");
+    let installed = cli_path.is_some()
+        || dsh_dir.exists()
+        || macos_bundle_installed("DeepSeek Harness", home_dir);
+    let patch_path = resolve_dsh_patch_path(home_dir);
+    let mcp_connected = dsh_patch_has_mcp_server(&patch_path);
+    let hooks_connected = false;
+    let status_detail = build_status_detail(installed, mcp_connected, hooks_connected, false);
+
+    AgentConnectionStatus {
+        agent: AgentKind::Dsh,
+        installed,
+        cli_path,
+        mcp_connected,
+        hooks_connected,
+        status_detail,
+    }
+}
+
+fn detect_opencode(env_report: &EnvSelfCheckReport, home_dir: &Path) -> AgentConnectionStatus {
+    let cli_path = find_cli_in_report(env_report, &["opencode"]).or_else(|| {
+        let local_bin = home_dir.join(".opencode").join("bin").join("opencode");
+        local_bin
+            .is_file()
+            .then(|| local_bin.to_string_lossy().into_owned())
+    });
+    let config_dir = home_dir.join(".config").join("opencode");
+    let data_dir = home_dir.join(".local").join("share").join("opencode");
+    let installed = cli_path.is_some()
+        || config_dir.exists()
+        || data_dir.exists()
+        || macos_bundle_installed("OpenCode", home_dir);
+    let mcp_connected = opencode_json_has_mcp_server(&config_dir.join("opencode.json"));
+    let hooks_connected = false;
+    let status_detail = build_status_detail(installed, mcp_connected, hooks_connected, false);
+
+    AgentConnectionStatus {
+        agent: AgentKind::OpenCode,
         installed,
         cli_path,
         mcp_connected,
@@ -334,6 +427,190 @@ fn disconnect_antigravity(home_dir: &Path) -> Result<()> {
         .join("antigravity")
         .join("mcp_config.json");
     remove_mcp_server_json(&mcp_path)
+}
+
+const DSH_MCP_BEGIN_MARKER: &str = "# BEGIN PINGTODO MCP";
+const DSH_MCP_END_MARKER: &str = "# END PINGTODO MCP";
+
+fn dsh_patch_has_mcp_server(path: &Path) -> bool {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return false;
+    };
+    let key = mcp_server_key();
+    let expected_id = format!("id: mcp-{key}");
+    let expected_server = format!("serverName: {key}");
+    raw.contains(DSH_MCP_BEGIN_MARKER)
+        || (raw.contains(&expected_id) && raw.contains(&expected_server))
+}
+
+fn yaml_double_quote(raw: &str) -> String {
+    let escaped = raw.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{escaped}\"")
+}
+
+fn strip_dsh_managed_block(raw: &str) -> String {
+    let mut out = Vec::new();
+    let mut skipping = false;
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed == DSH_MCP_BEGIN_MARKER {
+            skipping = true;
+            continue;
+        }
+        if skipping {
+            if trimmed == DSH_MCP_END_MARKER {
+                skipping = false;
+            }
+            continue;
+        }
+        out.push(line);
+    }
+    // Trim trailing blank lines cleanly while preserving original content.
+    while out.last().is_some_and(|l| l.trim().is_empty()) {
+        out.pop();
+    }
+    if out.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", out.join("\n"))
+    }
+}
+
+fn connect_dsh(tb_abs_path: &str, home_dir: &Path) -> Result<()> {
+    let patch_path = resolve_dsh_patch_path(home_dir);
+    let existing = fs::read_to_string(&patch_path).unwrap_or_default();
+    let cleaned = strip_dsh_managed_block(&existing);
+    let key = mcp_server_key();
+    let block = format!(
+        "{DSH_MCP_BEGIN_MARKER}\n\
+- insert:\n\
+    - id: mcp-{key}\n\
+      name: \"@deepseek-ai/dsh-mcp-client\"\n\
+      config:\n\
+        serverName: {key}\n\
+        transport: stdio\n\
+        command: {}\n\
+        args:\n\
+          - \"mcp\"\n\
+{DSH_MCP_END_MARKER}\n",
+        yaml_double_quote(tb_abs_path)
+    );
+
+    let next = if cleaned.trim().is_empty() || cleaned.trim() == "[]" {
+        block
+    } else {
+        format!("{cleaned}\n{block}")
+    };
+
+    backup_file_if_exists(&patch_path)?;
+    atomic_write_bytes(&patch_path, next.as_bytes())
+}
+
+fn disconnect_dsh(home_dir: &Path) -> Result<()> {
+    let patch_path = resolve_dsh_patch_path(home_dir);
+    if !patch_path.exists() {
+        return Ok(());
+    }
+    let existing = fs::read_to_string(&patch_path)?;
+    if !existing.contains(DSH_MCP_BEGIN_MARKER) {
+        return Ok(());
+    }
+    let cleaned = strip_dsh_managed_block(&existing);
+    let next = if cleaned.trim().is_empty() {
+        "[]\n".to_string()
+    } else {
+        cleaned
+    };
+    backup_file_if_exists(&patch_path)?;
+    atomic_write_bytes(&patch_path, next.as_bytes())
+}
+
+fn opencode_json_has_mcp_server(path: &Path) -> bool {
+    let Ok(raw) = fs::read_to_string(path) else {
+        return false;
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&raw) else {
+        return false;
+    };
+    let key = mcp_server_key();
+    let Some(mcp_obj) = val.get("mcp").and_then(|v| v.as_object()) else {
+        return false;
+    };
+    if mcp_obj.contains_key(&key) {
+        return true;
+    }
+    mcp_obj
+        .get("servers")
+        .and_then(|v| v.as_object())
+        .is_some_and(|servers| servers.contains_key(&key))
+}
+
+fn connect_opencode(tb_abs_path: &str, home_dir: &Path) -> Result<()> {
+    let config_path = home_dir.join(".config").join("opencode").join("opencode.json");
+    let mut root = read_json_object_or_empty(&config_path)?;
+    let root_obj = root
+        .as_object_mut()
+        .ok_or_else(|| SidecarError::Internal("expected JSON object".to_string()))?;
+
+    let mcp_val = root_obj
+        .entry("mcp")
+        .or_insert_with(|| Value::Object(Map::new()));
+    if !mcp_val.is_object() {
+        return Err(SidecarError::InvalidArgs(format!(
+            "'mcp' in {} is not a JSON object",
+            config_path.display()
+        )));
+    }
+    let mcp_obj = mcp_val
+        .as_object_mut()
+        .ok_or_else(|| SidecarError::Internal("expected mcp object".to_string()))?;
+
+    let key = mcp_server_key();
+    if let Some(servers_obj) = mcp_obj.get_mut("servers").and_then(|v| v.as_object_mut()) {
+        servers_obj.insert(
+            key.clone(),
+            json!({
+                "type": "local",
+                "command": [tb_abs_path, "mcp"]
+            }),
+        );
+        mcp_obj.remove(&key);
+    } else {
+        mcp_obj.insert(
+            key,
+            json!({
+                "type": "local",
+                "command": [tb_abs_path, "mcp"],
+                "enabled": true
+            }),
+        );
+    }
+
+    write_json_atomic_with_backup(&config_path, &root)
+}
+
+fn disconnect_opencode(home_dir: &Path) -> Result<()> {
+    let config_path = home_dir.join(".config").join("opencode").join("opencode.json");
+    if !config_path.exists() {
+        return Ok(());
+    }
+    let mut root = read_json_object_or_empty(&config_path)?;
+    let key = mcp_server_key();
+    let mut removed = false;
+    if let Some(mcp_obj) = root.get_mut("mcp").and_then(|v| v.as_object_mut()) {
+        if mcp_obj.remove(&key).is_some() {
+            removed = true;
+        }
+        if let Some(servers_obj) = mcp_obj.get_mut("servers").and_then(|v| v.as_object_mut()) {
+            if servers_obj.remove(&key).is_some() {
+                removed = true;
+            }
+        }
+    }
+    if removed {
+        write_json_atomic_with_backup(&config_path, &root)?;
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -950,7 +1227,7 @@ exit 0
         assert!(st.hooks_connected);
 
         let all = detect_all_agents(&env, home);
-        assert_eq!(all.len(), 4);
+        assert_eq!(all.len(), 6);
         assert_eq!(all[1].agent, AgentKind::Codex);
         assert!(all[1].mcp_connected);
         assert!(all[1].hooks_connected);
@@ -958,5 +1235,71 @@ exit 0
         let off = disconnect_agent(AgentKind::Codex, &env, home).expect("disconnect codex");
         assert!(!off.mcp_connected);
         assert!(!off.hooks_connected);
+    }
+
+    #[test]
+    fn dsh_and_opencode_connect_preserve_existing_config_and_disconnect_cleanly() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let home = dir.path();
+
+        // Seed existing DSH desktop cordis.patch.yml with user settings
+        let dsh_profile = home.join(".dsh").join("profiles").join("desktop");
+        fs::create_dir_all(&dsh_profile).unwrap();
+        let dsh_patch = dsh_profile.join("cordis.patch.yml");
+        fs::write(
+            &dsh_patch,
+            "- id: ui-theme\n  name: \"@deepseek-ai/dsh-client-ui-theme\"\n  config:\n    preference: light\n",
+        )
+        .unwrap();
+
+        // Seed existing OpenCode opencode.json with user providers
+        let oc_dir = home.join(".config").join("opencode");
+        fs::create_dir_all(&oc_dir).unwrap();
+        let oc_cfg = oc_dir.join("opencode.json");
+        fs::write(
+            &oc_cfg,
+            r#"{"$schema":"https://opencode.ai/config.json","model":"deepseek-v4-flash"}"#,
+        )
+        .unwrap();
+
+        let env = EnvSelfCheckReport {
+            resolved_git_path: Some("/usr/bin/git".to_string()),
+            detected_agents: Vec::new(),
+            tb_in_path: false,
+            shell_path_entries: Vec::new(),
+        };
+        let tb_bin = home.join("pingtodo");
+
+        // Connect DSH twice (idempotent)
+        let d1 = connect_agent(AgentKind::Dsh, &tb_bin, &env, home).expect("dsh 1");
+        let d2 = connect_agent(AgentKind::Dsh, &tb_bin, &env, home).expect("dsh 2");
+        assert!(d1.installed && d1.mcp_connected);
+        assert!(d2.mcp_connected);
+        let dsh_raw = fs::read_to_string(&dsh_patch).unwrap();
+        assert!(dsh_raw.contains("preference: light"));
+        assert_eq!(dsh_raw.matches(DSH_MCP_BEGIN_MARKER).count(), 1);
+        assert!(dsh_raw.contains("serverName: pingtodo"));
+
+        // Disconnect DSH and confirm original YAML remains intact
+        let d_off = disconnect_agent(AgentKind::Dsh, &env, home).expect("dsh off");
+        assert!(!d_off.mcp_connected);
+        let dsh_after = fs::read_to_string(&dsh_patch).unwrap();
+        assert!(dsh_after.contains("preference: light"));
+        assert!(!dsh_after.contains(DSH_MCP_BEGIN_MARKER));
+
+        // Connect OpenCode
+        let o1 = connect_agent(AgentKind::OpenCode, &tb_bin, &env, home).expect("opencode 1");
+        assert!(o1.installed && o1.mcp_connected);
+        let oc_val: Value = serde_json::from_str(&fs::read_to_string(&oc_cfg).unwrap()).unwrap();
+        assert_eq!(oc_val["model"], "deepseek-v4-flash");
+        assert_eq!(oc_val["mcp"]["pingtodo"]["type"], "local");
+        assert_eq!(oc_val["mcp"]["pingtodo"]["command"][1], "mcp");
+
+        // Disconnect OpenCode and confirm user config stays intact
+        let o_off = disconnect_agent(AgentKind::OpenCode, &env, home).expect("opencode off");
+        assert!(!o_off.mcp_connected);
+        let oc_after: Value = serde_json::from_str(&fs::read_to_string(&oc_cfg).unwrap()).unwrap();
+        assert_eq!(oc_after["model"], "deepseek-v4-flash");
+        assert!(oc_after["mcp"].get("pingtodo").is_none());
     }
 }

@@ -32,6 +32,8 @@ export const SOURCE_TOOL_META: Record<
   codex: { label: "Codex", short: "Codex" },
   grok_build: { label: "Grok Build", short: "Grok" },
   cursor: { label: "Cursor", short: "Cursor" },
+  dsh: { label: "DSH", short: "DSH" },
+  opencode: { label: "OpenCode", short: "OpenCode" },
   vibe_kanban: { label: "Vibe Kanban", short: "Vibe" },
   main_worktree: { label: "主仓库", short: "主仓" },
   git_cli: { label: "Worktree", short: "分支" },
@@ -403,6 +405,32 @@ export function WorktreeCard({
                 >
                   <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" />
                   <span>在 Cursor 中打开</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenExternal("dsh", openPath);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left hover:bg-[var(--mac-accent)] hover:text-white cursor-pointer transition-colors"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                  <span>在 DSH 中打开</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onOpenExternal("opencode", openPath);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left hover:bg-[var(--mac-accent)] hover:text-white cursor-pointer transition-colors"
+                >
+                  <Terminal className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                  <span>在 OpenCode 中打开</span>
                 </button>
 
                 <button

@@ -71,13 +71,13 @@
 xattr -cr /Applications/PingTodo.app
 ```
 
-4. Open **PingTodo** — you can try the isolated **Demo Mode** in 5 seconds without touching any real repo or file, or connect **Antigravity / Claude Code / Codex / Cursor** in one click.
+4. Open **PingTodo** — you can try the isolated **Demo Mode** in 5 seconds without touching any real repo or file, or connect **Antigravity / Claude Code / Codex / Cursor / DSH / OpenCode** in one click.
 
 ---
 
 ## What It Solves
 
-When you run multiple **Antigravity, Claude Code, Codex, and Cursor** sessions across several repositories and Git worktrees, the real bottleneck is keeping human oversight without breaking flow:
+When you run multiple **Antigravity, Claude Code, Codex, Cursor, DSH, and OpenCode** sessions across several repositories and Git worktrees, the real bottleneck is keeping human oversight without breaking flow:
 
 - **No hijacked terminals or SQLite lock-in**: Keep using your favorite terminal and editor. Every task lives in a clean daily `todo-YYYY-MM-DD.md` file with lossless single-line patching that preserves all your notes, headings, and blank lines.
 - **Waiting-on-You Delivery Inbox**: Completed AI turns and local artifacts surface in a dedicated review inbox with automatic `@repo` detection — zero noise dumped into your daily todo list.

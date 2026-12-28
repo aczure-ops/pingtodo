@@ -16,6 +16,8 @@ export type SourceTool =
   | "vibe_kanban"
   | "grok_build"
   | "cursor"
+  | "dsh"
+  | "opencode"
   | "git_cli";
 
 export type HealthLevel = "red" | "yellow" | "green";
@@ -189,6 +191,8 @@ export type ExternalTarget =
   | "codex"
   | "claude_code"
   | "cursor"
+  | "dsh"
+  | "opencode"
   | "vscode"
   | "terminal"
   | "finder"
@@ -262,7 +266,10 @@ export type ReviewItemSource =
   | "claude_code_hook"
   | "codex_hook"
   | "codex_session"
-  | "cursor_hook";
+  | "cursor_hook"
+  | "dsh_session"
+  | "opencode_session"
+  | "opencode_hook";
 
 export type ReviewWaitingKind = "needs_decision" | "has_blocker" | "completed";
 
@@ -371,7 +378,13 @@ export interface WebhookConfig {
 // Zero-Friction Agent Connector & Auto-Todo Models
 // ---------------------------------------------------------------------------
 
-export type AgentKind = "claude_code" | "codex" | "cursor" | "antigravity";
+export type AgentKind =
+  | "claude_code"
+  | "codex"
+  | "cursor"
+  | "antigravity"
+  | "dsh"
+  | "opencode";
 
 export interface AgentConnectionStatus {
   agent: AgentKind;

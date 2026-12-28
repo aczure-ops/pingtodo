@@ -968,17 +968,53 @@ export function MainCockpit({
                         {/* Row 1: Agent capsule + colored @repo pill + decision/blocker pill + relative age */}
                         <div className="flex items-center justify-between gap-2 min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                            <span
-                              style={{
-                                backgroundColor: "var(--mac-glass-pill)",
-                                color: "var(--mac-indigo)",
-                                boxShadow:
-                                  "inset 0 0.5px 0 var(--mac-specular), 0 0 0 0.5px rgba(125, 122, 255, 0.24)",
-                              }}
-                              className="inline-flex shrink-0 items-center rounded-full px-2 py-[1px] text-[10px] font-semibold"
-                            >
-                              {item.agent_label}
-                            </span>
+                            {(() => {
+                              const reviewTone =
+                                item.source === "dsh_session"
+                                  ? {
+                                      fg: "var(--mac-teal)",
+                                      bg: "var(--mac-teal-soft)",
+                                    }
+                                  : item.source === "opencode_session" ||
+                                      item.source === "opencode_hook"
+                                    ? {
+                                        fg: "var(--mac-purple)",
+                                        bg: "var(--mac-purple-soft)",
+                                      }
+                                    : item.source === "claude_code_hook"
+                                      ? {
+                                          fg: "var(--mac-orange)",
+                                          bg: "var(--mac-orange-soft)",
+                                        }
+                                      : item.source === "codex_hook" ||
+                                          item.source === "codex_session"
+                                        ? {
+                                            fg: "var(--mac-green)",
+                                            bg: "var(--mac-green-soft)",
+                                          }
+                                        : item.source === "cursor_hook"
+                                          ? {
+                                              fg: "var(--mac-cyan)",
+                                              bg: "var(--mac-cyan-soft)",
+                                            }
+                                          : {
+                                              fg: "var(--mac-indigo)",
+                                              bg: "var(--mac-glass-pill)",
+                                            };
+                              return (
+                                <span
+                                  style={{
+                                    backgroundColor: reviewTone.bg,
+                                    color: reviewTone.fg,
+                                    boxShadow:
+                                      "inset 0 0.5px 0 var(--mac-specular), 0 0 0 0.5px var(--mac-separator)",
+                                  }}
+                                  className="inline-flex shrink-0 items-center rounded-full px-2 py-[1px] text-[10px] font-semibold"
+                                >
+                                  {item.agent_label}
+                                </span>
+                              );
+                            })()}
                             {item.repo_name && (() => {
                               const projTone = getProjectTone(item.repo_name);
                               return (

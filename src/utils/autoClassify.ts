@@ -139,6 +139,10 @@ export function getAgentTone(agent: AgentKind): SemanticTone {
       return TONE_GREEN;
     case "cursor":
       return TONE_CYAN;
+    case "dsh":
+      return TONE_TEAL;
+    case "opencode":
+      return TONE_PURPLE;
   }
 }
 

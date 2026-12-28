@@ -24,7 +24,16 @@ pub const DEFAULT_SHELL_PROBE_TIMEOUT: Duration = Duration::from_millis(2000);
 pub const DEFAULT_VERSION_PROBE_TIMEOUT: Duration = Duration::from_millis(1500);
 
 /// Standard agent & editor CLIs detected during environment self-check.
-pub const AGENT_CLI_NAMES: &[&str] = &["claude", "codex", "agy", "antigravity", "cursor", "code"];
+pub const AGENT_CLI_NAMES: &[&str] = &[
+    "claude",
+    "codex",
+    "agy",
+    "antigravity",
+    "cursor",
+    "dsh",
+    "opencode",
+    "code",
+];
 
 /// Extended tool detection record including optional `--version` output.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +106,7 @@ impl MacOsEnvResolver {
         ];
         if let Some(home) = self.effective_home() {
             entries.push(home.join(".local").join("bin"));
+            entries.push(home.join(".opencode").join("bin"));
             entries.push(home.join(".cargo").join("bin"));
         }
         entries.push(PathBuf::from("/usr/bin"));

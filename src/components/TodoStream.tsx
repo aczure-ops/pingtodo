@@ -389,7 +389,11 @@ export function TodoStream({
           ? "Codex"
           : matchedSession.agent === "claude_code"
             ? "Claude Code"
-            : "Cursor"
+            : matchedSession.agent === "dsh"
+              ? "DSH"
+              : matchedSession.agent === "opencode"
+                ? "OpenCode"
+                : "Cursor"
       : null;
 
     const inferredProject = resolveTodoProject(item, availableProjects);
@@ -922,6 +926,32 @@ export function TodoStream({
                       >
                         <Code2 className="h-3.5 w-3.5 shrink-0 opacity-80" />
                         <span>在 Cursor 新开对话</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenMenuTodoId(null);
+                          onHandoffTodo?.(item, "dsh", "new_chat");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left hover:bg-[var(--mac-accent)] hover:text-white cursor-pointer transition-colors"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                        <span>在 DSH 新开对话</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setOpenMenuTodoId(null);
+                          onHandoffTodo?.(item, "opencode", "new_chat");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-[7px] px-2.5 py-1.5 text-left hover:bg-[var(--mac-accent)] hover:text-white cursor-pointer transition-colors"
+                      >
+                        <Terminal className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                        <span>在 OpenCode 新开会话</span>
                       </button>
 
                       <div

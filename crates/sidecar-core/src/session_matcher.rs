@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::UNIX_EPOCH;
 
 use chrono::DateTime;
@@ -31,6 +32,10 @@ const MAX_CODEX_SESSIONS: usize = 60;
 const MAX_CLAUDE_FILES: usize = 30;
 /// Maximum bytes read from each Claude Code `.jsonl`.
 const MAX_CLAUDE_READ_BYTES: usize = 32 * 1024;
+/// Maximum DSH `session_projcache/sessions/*.json` files inspected.
+const MAX_DSH_SESSIONS: usize = 40;
+/// Maximum OpenCode top-level sessions inspected from `opencode.db`.
+const MAX_OPENCODE_SESSIONS: usize = 50;
 /// Minimum topic relevance score required to claim a matched origin session.
 const MIN_MATCH_SCORE: u32 = 28;
 
@@ -48,7 +53,7 @@ pub struct LocalSessionRecord {
     pub cwd_lower: Option<String>,
 }
 
-/// Scan local session indexes across Antigravity, Codex, and Claude Code (100% read-only).
+/// Scan local session indexes across Antigravity, Codex, Claude Code, DSH, and OpenCode (100% read-only).
 pub fn scan_local_sessions(home_dir: &Path) -> Vec<LocalSessionRecord> {
     scan_local_sessions_for_agents(
         home_dir,
@@ -56,6 +61,8 @@ pub fn scan_local_sessions(home_dir: &Path) -> Vec<LocalSessionRecord> {
             AgentKind::Antigravity,
             AgentKind::Codex,
             AgentKind::ClaudeCode,
+            AgentKind::Dsh,
+            AgentKind::OpenCode,
         ],
     )
 }
@@ -74,6 +81,12 @@ pub fn scan_local_sessions_for_agents(
     }
     if allowed_agents.contains(&AgentKind::ClaudeCode) {
         all.extend(scan_claude_sessions(home_dir, MAX_CLAUDE_FILES));
+    }
+    if allowed_agents.contains(&AgentKind::Dsh) {
+        all.extend(scan_dsh_sessions(home_dir, MAX_DSH_SESSIONS));
+    }
+    if allowed_agents.contains(&AgentKind::OpenCode) {
+        all.extend(scan_opencode_sessions(home_dir, MAX_OPENCODE_SESSIONS));
     }
 
     all.sort_by(|a, b| {
@@ -647,6 +660,295 @@ fn scan_claude_sessions(home_dir: &Path, limit: usize) -> Vec<LocalSessionRecord
             records.push(rec);
         }
     }
+    records
+}
+
+// ---------------------------------------------------------------------------
+// DSH (DeepSeek Harness) scanner (`~/.dsh/storages/session_projcache/sessions/*.json`)
+// ---------------------------------------------------------------------------
+
+fn scan_dsh_sessions(home_dir: &Path, limit: usize) -> Vec<LocalSessionRecord> {
+    let sessions_dir = home_dir
+        .join(".dsh")
+        .join("storages")
+        .join("session_projcache")
+        .join("sessions");
+    let Ok(entries) = fs::read_dir(&sessions_dir) else {
+        return Vec::new();
+    };
+
+    let mut files: Vec<(i64, PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let mtime = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        files.push((mtime, path));
+    }
+
+    files.sort_by_key(|b| std::cmp::Reverse(b.0));
+    files.truncate(limit);
+
+    let mut records = Vec::new();
+    for (mtime, path) in files {
+        if let Some(rec) = parse_dsh_session_file(&path, mtime) {
+            records.push(rec);
+        }
+    }
+    records
+}
+
+fn parse_dsh_session_file(path: &Path, mtime: i64) -> Option<LocalSessionRecord> {
+    let raw = fs::read(path).ok()?;
+    if raw.len() > 2 * 1024 * 1024 {
+        return None;
+    }
+    let val: Value = serde_json::from_slice(&raw).ok()?;
+    let record = val.get("record")?;
+    let rows = record.get("rows")?;
+
+    if rows
+        .pointer("/sessionListMetadata/val/blank")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
+        return None;
+    }
+
+    let session_id = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())?
+        .to_string();
+
+    let cwd_lower = rows
+        .pointer("/workingDirectory/val")
+        .and_then(Value::as_str)
+        .or_else(|| record.pointer("/identity/cwd").and_then(Value::as_str))
+        .map(|s| s.to_ascii_lowercase());
+
+    let mut prompts: Vec<String> = Vec::new();
+    if let Some(turns) = rows.pointer("/turnOutline/val/turns").and_then(Value::as_array) {
+        for turn in turns.iter().take(20) {
+            if let Some(p) = turn.get("prompt").and_then(Value::as_str) {
+                let t = p.trim();
+                if !t.is_empty() {
+                    let capped: String = t.chars().take(MAX_PROMPT_CHARS_PER_TURN).collect();
+                    prompts.push(capped);
+                }
+            }
+        }
+    }
+    if prompts.is_empty() {
+        if let Some(first) = rows
+            .pointer("/titleInput/val/first/text")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            prompts.push(first.chars().take(MAX_PROMPT_CHARS_PER_TURN).collect());
+        }
+    }
+
+    let raw_title = rows
+        .pointer("/title/val")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("new session"));
+
+    let fallback_prompt = prompts.first().map(String::as_str);
+    let title_source = raw_title.or(fallback_prompt)?;
+    if is_ignored_automated_prompt(title_source) {
+        return None;
+    }
+    let clean_title = clean_session_title(title_source);
+    if clean_title.is_empty() {
+        return None;
+    }
+
+    let updated_ms = rows
+        .pointer("/timeContext/val/lastMessageTime")
+        .and_then(Value::as_i64)
+        .or_else(|| {
+            rows.pointer("/sessionListMetadata/val/lastPromptAt")
+                .and_then(Value::as_i64)
+        })
+        .or_else(|| record.pointer("/identity/createdAt").and_then(Value::as_i64))
+        .unwrap_or(0);
+    let updated_at = if updated_ms > 1_000_000_000_000 {
+        updated_ms / 1000
+    } else if updated_ms > 0 {
+        updated_ms
+    } else {
+        mtime
+    };
+
+    let joined_prompts = prompts.join("\n").to_ascii_lowercase();
+    let search_query = build_verbatim_search_query(raw_title.unwrap_or(title_source));
+
+    Some(LocalSessionRecord {
+        agent: AgentKind::Dsh,
+        session_id,
+        title_lower: clean_title.to_ascii_lowercase(),
+        search_query,
+        title: clean_title,
+        updated_at,
+        user_prompts_lower: joined_prompts,
+        written_files_lower: Vec::new(),
+        cwd_lower,
+    })
+}
+
+// ---------------------------------------------------------------------------
+// OpenCode scanner (`~/.local/share/opencode/opencode.db`, strictly read-only)
+// ---------------------------------------------------------------------------
+
+fn query_opencode_sqlite_json(db_path: &Path, sql: &str) -> Option<Vec<Value>> {
+    let out = Command::new("/usr/bin/sqlite3")
+        .arg("-readonly")
+        .arg("-json")
+        .arg("-cmd")
+        .arg(".timeout 800")
+        .arg(db_path)
+        .arg(sql)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Some(Vec::new());
+    }
+    serde_json::from_str::<Vec<Value>>(trimmed).ok()
+}
+
+fn scan_opencode_sessions(home_dir: &Path, limit: usize) -> Vec<LocalSessionRecord> {
+    let db_path = home_dir
+        .join(".local")
+        .join("share")
+        .join("opencode")
+        .join("opencode.db");
+    if !db_path.is_file() {
+        return Vec::new();
+    }
+
+    let sql_v2 = format!(
+        "SELECT s.id, s.directory, s.title, s.time_updated, \
+         (SELECT group_concat(substr(coalesce(json_extract(m.data, '$.text'), json_extract(m.data, '$.metadata.displayText'), ''), 1, 500), char(10)) \
+          FROM (SELECT data FROM session_message WHERE session_id = s.id AND type = 'user' ORDER BY seq ASC LIMIT 6) m) AS prompts \
+         FROM session_v2 s \
+         WHERE s.parent_id IS NULL AND s.time_archived IS NULL \
+         ORDER BY s.time_updated DESC LIMIT {limit};"
+    );
+
+    let rows = query_opencode_sqlite_json(&db_path, &sql_v2).or_else(|| {
+        let sql_v1 = format!(
+            "SELECT id, directory, title, time_updated, '' AS prompts \
+             FROM session \
+             WHERE parent_id IS NULL AND time_archived IS NULL \
+             ORDER BY time_updated DESC LIMIT {limit};"
+        );
+        query_opencode_sqlite_json(&db_path, &sql_v1)
+    });
+
+    let Some(rows) = rows else {
+        return Vec::new();
+    };
+
+    let mut records = Vec::new();
+    for row in rows {
+        let Some(id) = row
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let raw_title = row
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+        let prompts_raw = row
+            .get("prompts")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+
+        let first_prompt = prompts_raw
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .unwrap_or("");
+
+        let title_source = if !raw_title.is_empty()
+            && !raw_title.starts_with("New session -")
+            && !raw_title.ends_with(" conversation")
+        {
+            raw_title
+        } else if !first_prompt.is_empty() {
+            first_prompt
+        } else {
+            raw_title
+        };
+        if title_source.is_empty() || is_ignored_automated_prompt(title_source) {
+            continue;
+        }
+
+        let clean_title = clean_session_title(title_source);
+        if clean_title.is_empty() {
+            continue;
+        }
+
+        let updated_raw = row.get("time_updated").and_then(Value::as_i64).unwrap_or(0);
+        let updated_at = if updated_raw > 1_000_000_000_000 {
+            updated_raw / 1000
+        } else {
+            updated_raw
+        };
+
+        let cwd_lower = row
+            .get("directory")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && *s != "/")
+            .map(|s| s.to_ascii_lowercase());
+
+        let prompts_lower = if prompts_raw.is_empty() {
+            title_source.to_ascii_lowercase()
+        } else {
+            format!("{raw_title}\n{prompts_raw}").to_ascii_lowercase()
+        };
+
+        records.push(LocalSessionRecord {
+            agent: AgentKind::OpenCode,
+            session_id: id.to_string(),
+            title_lower: clean_title.to_ascii_lowercase(),
+            search_query: build_verbatim_search_query(title_source),
+            title: clean_title,
+            updated_at,
+            user_prompts_lower: prompts_lower,
+            written_files_lower: Vec::new(),
+            cwd_lower,
+        });
+    }
+
     records
 }
 

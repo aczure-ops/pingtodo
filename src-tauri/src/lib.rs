@@ -330,6 +330,8 @@ impl AppState {
                 AgentKind::Antigravity,
                 AgentKind::Codex,
                 AgentKind::ClaudeCode,
+                AgentKind::Dsh,
+                AgentKind::OpenCode,
             ]
         } else {
             connected_agents
@@ -1169,6 +1171,8 @@ impl AppState {
                         AgentKind::Antigravity => {
                             (ReviewItemSource::AntigravityArtifact, "Antigravity")
                         }
+                        AgentKind::Dsh => (ReviewItemSource::DshSession, "DSH"),
+                        AgentKind::OpenCode => (ReviewItemSource::OpenCodeHook, "OpenCode"),
                     };
 
                     let raw_title = session
@@ -1269,6 +1273,8 @@ impl AppState {
             AgentKind::Codex => "Codex",
             AgentKind::Cursor => "Cursor",
             AgentKind::Antigravity => "Antigravity",
+            AgentKind::Dsh => "DSH",
+            AgentKind::OpenCode => "OpenCode",
         };
 
         let resolved_cwd = payload

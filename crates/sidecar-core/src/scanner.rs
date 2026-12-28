@@ -44,7 +44,14 @@ pub const PRUNE_BLACKLIST: &[&str] = &[
 ];
 
 /// Hidden parent directories whose `worktrees` child holds coding agent worktrees.
-const HIDDEN_WORKTREE_PARENTS: &[&str] = &[".claude", ".codex", ".cursor", ".grok-build"];
+const HIDDEN_WORKTREE_PARENTS: &[&str] = &[
+    ".claude",
+    ".codex",
+    ".cursor",
+    ".grok-build",
+    ".dsh",
+    ".opencode",
+];
 
 /// Hidden directories whose direct children are coding agent worktrees.
 const HIDDEN_WORKTREE_CONTAINERS: &[&str] = &[".vibe-kanban-workspaces", ".worktrees"];
@@ -101,6 +108,10 @@ pub fn classify_source_tool(worktree_path: &Path, is_main_worktree: bool) -> Sou
         SourceTool::GrokBuild
     } else if normalized.contains("/.cursor/worktrees/") {
         SourceTool::Cursor
+    } else if normalized.contains("/.dsh/worktrees/") {
+        SourceTool::Dsh
+    } else if normalized.contains("/.opencode/worktrees/") {
+        SourceTool::OpenCode
     } else {
         SourceTool::GitCli
     }

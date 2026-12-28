@@ -9,6 +9,7 @@ use std::fs::{self, File};
 use std::hash::{Hash, Hasher};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::UNIX_EPOCH;
 
 use chrono::DateTime;
@@ -92,6 +93,8 @@ pub fn scan_waiting_reviews(
     scan_antigravity_brain(home_dir, cutoff_ts, &dismissed, &mut items);
     scan_antigravity_finished_replies(home_dir, cutoff_ts, &dismissed, &mut items);
     scan_codex_sessions(home_dir, cutoff_ts, &dismissed, &mut items);
+    scan_dsh_sessions(home_dir, cutoff_ts, &dismissed, &mut items);
+    scan_opencode_sessions(home_dir, cutoff_ts, &dismissed, &mut items);
 
     items.sort_by(|a, b| {
         b.finished_at
@@ -228,6 +231,47 @@ pub fn review_sources_fingerprint(home_dir: &Path) -> u64 {
             .unwrap_or(0);
         mtime.hash(&mut hasher);
         meta.len().hash(&mut hasher);
+    }
+
+    let dsh_sessions_dir = home_dir
+        .join(".dsh")
+        .join("storages")
+        .join("session_projcache")
+        .join("sessions");
+    if let Ok(entries) = fs::read_dir(&dsh_sessions_dir) {
+        let mut dsh_records: Vec<(String, u64, u64)> = Vec::new();
+        for entry in entries.flatten() {
+            if let Ok(meta) = entry.metadata() {
+                if !meta.is_file() {
+                    continue;
+                }
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let mtime = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                dsh_records.push((name, mtime, meta.len()));
+            }
+        }
+        dsh_records.sort_unstable();
+        dsh_records.hash(&mut hasher);
+    }
+
+    let opencode_db_dir = home_dir.join(".local").join("share").join("opencode");
+    for fname in ["opencode.db", "opencode.db-wal"] {
+        if let Ok(meta) = fs::metadata(opencode_db_dir.join(fname)) {
+            let mtime = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            fname.hash(&mut hasher);
+            mtime.hash(&mut hasher);
+            meta.len().hash(&mut hasher);
+        }
     }
 
     hasher.finish()
@@ -1377,6 +1421,423 @@ fn scan_codex_sessions(
             session_id: Some(session_id.to_string()),
         });
     }
+}
+
+fn infer_repo_from_cwd(cwd: Option<&str>) -> Option<String> {
+    let raw = cwd?.trim();
+    if raw.is_empty() || raw == "/" {
+        return None;
+    }
+    let path = Path::new(raw);
+    let name = path.file_name()?.to_str()?.trim();
+    if name.is_empty()
+        || name.eq_ignore_ascii_case("default-workspace")
+        || name.eq_ignore_ascii_case("desktop")
+        || name.eq_ignore_ascii_case("documents")
+        || name.eq_ignore_ascii_case("tmp")
+    {
+        return None;
+    }
+    Some(name.to_string())
+}
+
+/// Strictly read-only scanner for finished DSH (DeepSeek Harness) sessions under
+/// `~/.dsh/storages/session_projcache/sessions/*.json`.
+fn scan_dsh_sessions(
+    home_dir: &Path,
+    cutoff_ts: i64,
+    dismissed: &HashSet<&str>,
+    out: &mut Vec<WaitingReviewItem>,
+) {
+    let sessions_dir = home_dir
+        .join(".dsh")
+        .join("storages")
+        .join("session_projcache")
+        .join("sessions");
+    let Ok(entries) = fs::read_dir(&sessions_dir) else {
+        return;
+    };
+
+    let mut files: Vec<(i64, PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() || path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let mtime = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        files.push((mtime, path));
+    }
+
+    files.sort_by_key(|b| std::cmp::Reverse(b.0));
+    files.truncate(30);
+
+    for (mtime, path) in files {
+        let Ok(raw) = fs::read(&path) else {
+            continue;
+        };
+        if raw.len() > 2 * 1024 * 1024 {
+            continue;
+        }
+        let Ok(val) = serde_json::from_slice::<Value>(&raw) else {
+            continue;
+        };
+        let Some(record) = val.get("record") else {
+            continue;
+        };
+        let Some(rows) = record.get("rows") else {
+            continue;
+        };
+
+        if rows
+            .pointer("/sessionListMetadata/val/blank")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+        {
+            continue;
+        }
+        // Skip sessions currently mid-turn.
+        if rows
+            .pointer("/turnBoundary/val/openTurnStartSeq")
+            .is_some_and(|v| !v.is_null())
+        {
+            continue;
+        }
+
+        let updated_ms = rows
+            .pointer("/timeContext/val/lastMessageTime")
+            .and_then(Value::as_i64)
+            .or_else(|| {
+                rows.pointer("/sessionListMetadata/val/lastPromptAt")
+                    .and_then(Value::as_i64)
+            })
+            .unwrap_or(0);
+        let finished_at = if updated_ms > 1_000_000_000_000 {
+            updated_ms / 1000
+        } else if updated_ms > 0 {
+            updated_ms
+        } else {
+            mtime
+        };
+        if finished_at < cutoff_ts {
+            continue;
+        }
+
+        let Some(session_id) = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+
+        let id = format!("dsh:{}:{finished_at}", sha256_prefix_12(session_id));
+        if dismissed.contains(id.as_str()) {
+            continue;
+        }
+
+        let turns = rows
+            .pointer("/turnOutline/val/turns")
+            .and_then(Value::as_array);
+        let last_turn = turns.and_then(|arr| {
+            arr.iter()
+                .rev()
+                .find(|t| {
+                    t.get("response")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .is_some_and(|r| !r.is_empty())
+                })
+                .or_else(|| arr.last())
+        });
+
+        let response = last_turn
+            .and_then(|t| t.get("response"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("");
+        if response.chars().count() < 12 {
+            continue;
+        }
+
+        let last_prompt = last_turn
+            .and_then(|t| t.get("prompt"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
+        let raw_title = rows
+            .pointer("/title/val")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| {
+                !s.is_empty()
+                    && s.chars().count() >= 2
+                    && !s.eq_ignore_ascii_case("test")
+                    && !s.eq_ignore_ascii_case("new session")
+                    && !is_pure_url(s)
+            });
+
+        let title = if let Some(t) = raw_title {
+            truncate_chars(t, MAX_REVIEW_TITLE_CHARS)
+        } else {
+            extract_completion_title(response, last_prompt.unwrap_or(""), last_prompt)
+        };
+        if title.is_empty() {
+            continue;
+        }
+
+        let decision = extract_decision_prompt(response);
+        let pending_blocker = if decision.is_some() {
+            None
+        } else {
+            extract_pending_blocker(response)
+        };
+        let waiting_kind = if decision.is_some() {
+            ReviewWaitingKind::NeedsDecision
+        } else if pending_blocker.is_some() {
+            ReviewWaitingKind::HasBlocker
+        } else {
+            ReviewWaitingKind::Completed
+        };
+
+        let summary = if let Some(ref d) = decision {
+            d.clone()
+        } else {
+            extract_completion_summary(response, &title, pending_blocker.as_deref())
+        };
+
+        let cwd = rows
+            .pointer("/workingDirectory/val")
+            .and_then(Value::as_str)
+            .or_else(|| record.pointer("/identity/cwd").and_then(Value::as_str))
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let repo_name = infer_repo_from_cwd(cwd);
+
+        out.push(WaitingReviewItem {
+            id,
+            source: ReviewItemSource::DshSession,
+            agent_label: "DSH".to_string(),
+            title: title.clone(),
+            summary,
+            waiting_kind,
+            pending_blocker,
+            search_query: Some(build_review_search_query(&title)),
+            target_path: cwd.map(String::from),
+            repo_name,
+            branch: None,
+            finished_at,
+            session_id: Some(session_id.to_string()),
+        });
+    }
+}
+
+/// Strictly read-only scanner for finished OpenCode sessions in `~/.local/share/opencode/opencode.db`.
+fn scan_opencode_sessions(
+    home_dir: &Path,
+    cutoff_ts: i64,
+    dismissed: &HashSet<&str>,
+    out: &mut Vec<WaitingReviewItem>,
+) {
+    let db_path = home_dir
+        .join(".local")
+        .join("share")
+        .join("opencode")
+        .join("opencode.db");
+    if !db_path.is_file() {
+        return;
+    }
+
+    let cutoff_ms = cutoff_ts.saturating_mul(1000);
+    let sql = format!(
+        "SELECT s.id, s.directory, s.title, s.time_updated, s.time_idle, s.time_busy, \
+         (SELECT m.data FROM session_message m WHERE m.session_id = s.id AND m.type = 'assistant' ORDER BY m.seq DESC LIMIT 1) AS last_assistant, \
+         (SELECT m.data FROM session_message m WHERE m.session_id = s.id AND m.type = 'user' ORDER BY m.seq DESC LIMIT 1) AS last_user \
+         FROM session_v2 s \
+         WHERE s.parent_id IS NULL AND s.time_archived IS NULL AND s.time_updated >= {cutoff_ms} \
+         ORDER BY s.time_updated DESC LIMIT 25;"
+    );
+
+    let output = Command::new("/usr/bin/sqlite3")
+        .arg("-readonly")
+        .arg("-json")
+        .arg("-cmd")
+        .arg(".timeout 800")
+        .arg(&db_path)
+        .arg(&sql)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output();
+
+    let Ok(output) = output else {
+        return;
+    };
+    if !output.status.success() {
+        return;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let trimmed = stdout.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let Ok(rows) = serde_json::from_str::<Vec<Value>>(trimmed) else {
+        return;
+    };
+
+    for row in rows {
+        let Some(session_id) = row
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+
+        let time_busy = row.get("time_busy").and_then(Value::as_i64);
+        let time_idle = row.get("time_idle").and_then(Value::as_i64);
+        if let (Some(busy), Some(idle)) = (time_busy, time_idle) {
+            if busy > idle {
+                continue;
+            }
+        } else if time_busy.is_some() && time_idle.is_none() {
+            continue;
+        }
+
+        let updated_raw = row.get("time_updated").and_then(Value::as_i64).unwrap_or(0);
+        let finished_at = if updated_raw > 1_000_000_000_000 {
+            updated_raw / 1000
+        } else {
+            updated_raw
+        };
+        if finished_at < cutoff_ts {
+            continue;
+        }
+
+        let id = format!("opencode:{}:{finished_at}", sha256_prefix_12(session_id));
+        if dismissed.contains(id.as_str()) {
+            continue;
+        }
+
+        let assistant_text = row
+            .get("last_assistant")
+            .and_then(Value::as_str)
+            .and_then(extract_opencode_assistant_text)
+            .unwrap_or_default();
+        if assistant_text.chars().count() < 10 {
+            continue;
+        }
+
+        let last_user_text = row
+            .get("last_user")
+            .and_then(Value::as_str)
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+            .and_then(|v| {
+                v.get("text")
+                    .or_else(|| v.pointer("/metadata/displayText"))
+                    .and_then(Value::as_str)
+                    .map(|t| t.trim().to_string())
+            })
+            .filter(|s| !s.is_empty());
+
+        let raw_title = row
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| {
+                !s.is_empty()
+                    && !s.starts_with("New session -")
+                    && !s.ends_with(" conversation")
+                    && !is_pure_url(s)
+            });
+
+        let title = if let Some(t) = raw_title {
+            truncate_chars(t, MAX_REVIEW_TITLE_CHARS)
+        } else {
+            extract_completion_title(
+                &assistant_text,
+                last_user_text.as_deref().unwrap_or(""),
+                last_user_text.as_deref(),
+            )
+        };
+        if title.is_empty() {
+            continue;
+        }
+
+        let decision = extract_decision_prompt(&assistant_text);
+        let pending_blocker = if decision.is_some() {
+            None
+        } else {
+            extract_pending_blocker(&assistant_text)
+        };
+        let waiting_kind = if decision.is_some() {
+            ReviewWaitingKind::NeedsDecision
+        } else if pending_blocker.is_some() {
+            ReviewWaitingKind::HasBlocker
+        } else {
+            ReviewWaitingKind::Completed
+        };
+
+        let summary = if let Some(ref d) = decision {
+            d.clone()
+        } else {
+            extract_completion_summary(&assistant_text, &title, pending_blocker.as_deref())
+        };
+
+        let dir = row
+            .get("directory")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && *s != "/");
+        let repo_name = infer_repo_from_cwd(dir);
+
+        out.push(WaitingReviewItem {
+            id,
+            source: ReviewItemSource::OpenCodeSession,
+            agent_label: "OpenCode".to_string(),
+            title: title.clone(),
+            summary,
+            waiting_kind,
+            pending_blocker,
+            search_query: Some(build_review_search_query(&title)),
+            target_path: dir.map(String::from),
+            repo_name,
+            branch: None,
+            finished_at,
+            session_id: Some(session_id.to_string()),
+        });
+    }
+}
+
+fn extract_opencode_assistant_text(raw_json: &str) -> Option<String> {
+    let val: Value = serde_json::from_str(raw_json).ok()?;
+    let mut parts = Vec::new();
+    if let Some(arr) = val.get("content").and_then(Value::as_array) {
+        for item in arr {
+            if item.get("type").and_then(Value::as_str) == Some("text") {
+                if let Some(t) = item.get("text").and_then(Value::as_str) {
+                    let clean = t.trim();
+                    if !clean.is_empty() {
+                        parts.push(clean);
+                    }
+                }
+            }
+        }
+    }
+    if !parts.is_empty() {
+        return Some(parts.join("\n"));
+    }
+    val.get("text")
+        .and_then(Value::as_str)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }
 
 /// Extract the first Markdown `# ` H1 heading from the first 10 lines of `md_path`.

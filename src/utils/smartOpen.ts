@@ -46,6 +46,18 @@ function describeTarget(target: ExternalTarget): SmartOpenAction {
         cardLabel: "打开 Cursor",
         drawerLabel: "打开 Cursor",
       };
+    case "dsh":
+      return {
+        target: "dsh",
+        cardLabel: "打开 DSH",
+        drawerLabel: "打开 DSH",
+      };
+    case "opencode":
+      return {
+        target: "opencode",
+        cardLabel: "打开 OpenCode",
+        drawerLabel: "打开 OpenCode",
+      };
     case "vscode":
       return {
         target: "vscode",
@@ -86,6 +98,12 @@ export function resolveSmartOpenAction(
   }
   if (sourceTool === "cursor") {
     return describeTarget("cursor");
+  }
+  if (sourceTool === "dsh") {
+    return describeTarget("dsh");
+  }
+  if (sourceTool === "opencode") {
+    return describeTarget("opencode");
   }
 
   // `main_worktree`, `git_cli`, `vibe_kanban`, `grok_build`:
@@ -287,6 +305,10 @@ function formatAgentActionLabel(
       return hasSessionId ? "回原会话" : "去 Antigravity";
     case "cursor":
       return "去 Cursor";
+    case "dsh":
+      return hasSessionId ? "回 DSH" : "去 DSH";
+    case "opencode":
+      return hasSessionId ? "回 OpenCode" : "去 OpenCode";
   }
 }
 
@@ -304,6 +326,12 @@ function parseAgentFromTags(tags: string[]): AgentKind | null {
     }
     if (clean === "cursor") {
       return "cursor";
+    }
+    if (clean === "dsh" || clean === "deepseek" || clean === "deepseek-harness") {
+      return "dsh";
+    }
+    if (clean === "opencode" || clean === "open_code" || clean === "open-code") {
+      return "opencode";
     }
   }
   return null;
@@ -354,12 +382,16 @@ export function resolveTodoHandoffLabel(
         (branch ? w.branch === branch : true) &&
         (w.source_tool === "claude_code" ||
           w.source_tool === "codex" ||
-          w.source_tool === "cursor"),
+          w.source_tool === "cursor" ||
+          w.source_tool === "dsh" ||
+          w.source_tool === "opencode"),
     );
     if (matchedWt) {
       if (matchedWt.source_tool === "codex") return "去 Codex";
       if (matchedWt.source_tool === "claude_code") return "去 Claude";
       if (matchedWt.source_tool === "cursor") return "去 Cursor";
+      if (matchedWt.source_tool === "dsh") return "去 DSH";
+      if (matchedWt.source_tool === "opencode") return "去 OpenCode";
     }
   }
 

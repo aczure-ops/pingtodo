@@ -46,6 +46,18 @@ const AGENT_META_LIST: AgentMeta[] = [
     subtitle: "官方 MCP 协议直连（自动发现 5 个任务工具）",
     supportsHooks: false,
   },
+  {
+    kind: "dsh",
+    name: "DSH (DeepSeek Harness)",
+    subtitle: "官方 Cordis MCP 插件注入 + 只读会话验收扫描",
+    supportsHooks: false,
+  },
+  {
+    kind: "opencode",
+    name: "OpenCode",
+    subtitle: "官方 opencode.json MCP 直连 + 本地会话续接与验收",
+    supportsHooks: false,
+  },
 ];
 
 const AUTO_TODO_MODES: Array<{
