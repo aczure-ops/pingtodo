@@ -103,6 +103,8 @@ export function MainCockpit({
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
   const [reposExpanded, setReposExpanded] = useState(false);
   const [staleExpanded, setStaleExpanded] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState<"all" | "decision">("all");
+  const [reviewsExpanded, setReviewsExpanded] = useState(false);
   const [hoveredRepo, setHoveredRepo] = useState<string | null>(null);
   const [lastUpdatedClock, setLastUpdatedClock] = useState(() =>
     formatClock(new Date()),
@@ -866,113 +868,173 @@ export function MainCockpit({
           className="flex w-[348px] xl:w-[388px] shrink-0 flex-col min-h-0 px-5 pt-5 pb-4"
         >
           {/* Apple Liquid Glass "待你验收 (Waiting on You)" Delivery Review Inbox */}
-          {waitingReviews.length > 0 && (
-            <div
-              style={{
-                backgroundColor: "var(--mac-accent-soft)",
-                boxShadow:
-                  "inset 0 0.5px 0 var(--mac-specular), 0 0 0 0.5px rgba(0, 122, 255, 0.22)",
-              }}
-              className={`mb-3.5 rounded-[13px] p-3.5 flex flex-col gap-2.5 ${
-                reposExpanded ? "shrink-0" : "flex-1 min-h-0"
-              }`}
-            >
-              <div className="flex items-center justify-between text-[11.5px] shrink-0">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className="h-[7px] w-[7px] rounded-full"
-                    style={{ backgroundColor: "var(--mac-accent)" }}
-                  />
-                  <span
-                    className="font-semibold tracking-[-0.01em]"
-                    style={{ color: "var(--mac-label)" }}
-                  >
-                    待你验收
-                  </span>
-                </div>
-                <span
-                  className="text-[10.5px] tabular-nums"
-                  style={{ color: "var(--mac-secondary)" }}
-                >
-                  {waitingReviews.length} 项待拍板
-                </span>
-              </div>
-
+          {waitingReviews.length > 0 && (() => {
+            const decisionReviews = waitingReviews.filter(
+              (r) =>
+                r.waiting_kind === "needs_decision" ||
+                r.waiting_kind === "has_blocker" ||
+                Boolean(r.pending_blocker),
+            );
+            const filteredReviews =
+              reviewFilter === "decision" ? decisionReviews : waitingReviews;
+            const visibleReviews = reviewsExpanded
+              ? filteredReviews
+              : filteredReviews.slice(0, 8);
+            const hiddenReviewCount = Math.max(
+              0,
+              filteredReviews.length - visibleReviews.length,
+            );
+            return (
               <div
-                className={`overflow-y-auto sc-scroll space-y-2.5 pr-0.5 ${
-                  reposExpanded ? "max-h-[240px]" : "flex-1 min-h-0"
+                style={{
+                  backgroundColor: "var(--mac-accent-soft)",
+                  boxShadow:
+                    "inset 0 0.5px 0 var(--mac-specular), 0 0 0 0.5px rgba(0, 122, 255, 0.22)",
+                }}
+                className={`mb-3.5 rounded-[13px] p-3.5 flex flex-col gap-2.5 ${
+                  reposExpanded ? "shrink-0" : "flex-1 min-h-0"
                 }`}
               >
-                {waitingReviews.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    style={
-                      idx > 0
-                        ? { borderTop: "0.5px solid var(--mac-separator)" }
-                        : undefined
-                    }
-                    className={idx > 0 ? "pt-2.5 space-y-1.5" : "space-y-1.5"}
-                  >
-                    {/* Row 1: Agent capsule + colored @repo pill + blocker pill + relative age */}
-                    <div className="flex items-center justify-between gap-2 min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11.5px] shrink-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="h-[7px] w-[7px] rounded-full shrink-0"
+                      style={{ backgroundColor: "var(--mac-accent)" }}
+                    />
+                    <span
+                      className="font-semibold tracking-[-0.01em] truncate"
+                      style={{ color: "var(--mac-label)" }}
+                    >
+                      待你验收
+                    </span>
+                    <span
+                      className="text-[10.5px] tabular-nums shrink-0"
+                      style={{ color: "var(--mac-tertiary)" }}
+                    >
+                      近 7 天
+                    </span>
+                  </div>
+                  <div className="mac-segmented shrink-0" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      data-active={reviewFilter === "all"}
+                      onClick={() => setReviewFilter("all")}
+                      className="mac-segment-btn !px-2 !py-[1.5px] !text-[10.5px] tabular-nums"
+                    >
+                      全部 {waitingReviews.length}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      data-active={reviewFilter === "decision"}
+                      onClick={() => setReviewFilter("decision")}
+                      className="mac-segment-btn !px-2 !py-[1.5px] !text-[10.5px] tabular-nums"
+                    >
+                      {decisionReviews.length > 0 && (
                         <span
-                          style={{
-                            backgroundColor: "var(--mac-glass-pill)",
-                            color: "var(--mac-indigo)",
-                            boxShadow:
-                              "inset 0 0.5px 0 var(--mac-specular), 0 0 0 0.5px rgba(125, 122, 255, 0.24)",
-                          }}
-                          className="inline-flex shrink-0 items-center rounded-full px-2 py-[1px] text-[10px] font-semibold"
-                        >
-                          {item.agent_label}
-                        </span>
-                        {item.repo_name && (() => {
-                          const projTone = getProjectTone(item.repo_name);
-                          return (
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: "var(--mac-purple)" }}
+                        />
+                      )}
+                      等你拍板 {decisionReviews.length}
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className={`overflow-y-auto sc-scroll space-y-2.5 pr-0.5 ${
+                    reposExpanded ? "max-h-[240px]" : "flex-1 min-h-0"
+                  }`}
+                >
+                  {visibleReviews.length === 0 ? (
+                    <div
+                      className="py-8 text-center text-[11.5px]"
+                      style={{ color: "var(--mac-secondary)" }}
+                    >
+                      近 7 天暂无卡住等你拍板的会话。
+                    </div>
+                  ) : (
+                    visibleReviews.map((item, idx) => (
+                      <div
+                        key={item.id}
+                        style={
+                          idx > 0
+                            ? { borderTop: "0.5px solid var(--mac-separator)" }
+                            : undefined
+                        }
+                        className={idx > 0 ? "pt-2.5 space-y-1.5" : "space-y-1.5"}
+                      >
+                        {/* Row 1: Agent capsule + colored @repo pill + decision/blocker pill + relative age */}
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <span
                               style={{
-                                backgroundColor: projTone.bg,
-                                color: projTone.fg,
+                                backgroundColor: "var(--mac-glass-pill)",
+                                color: "var(--mac-indigo)",
+                                boxShadow:
+                                  "inset 0 0.5px 0 var(--mac-specular), 0 0 0 0.5px rgba(125, 122, 255, 0.24)",
                               }}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-[1px] font-mono-code text-[10px] font-semibold"
+                              className="inline-flex shrink-0 items-center rounded-full px-2 py-[1px] text-[10px] font-semibold"
                             >
-                              <span
-                                className="h-1.5 w-1.5 rounded-full shrink-0"
-                                style={{ backgroundColor: projTone.dot }}
-                              />
-                              @{item.repo_name}
+                              {item.agent_label}
                             </span>
-                          );
-                        })()}
-                        {item.pending_blocker && (
+                            {item.repo_name && (() => {
+                              const projTone = getProjectTone(item.repo_name);
+                              return (
+                                <span
+                                  style={{
+                                    backgroundColor: projTone.bg,
+                                    color: projTone.fg,
+                                  }}
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-[1px] font-mono-code text-[10px] font-semibold"
+                                >
+                                  <span
+                                    className="h-1.5 w-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: projTone.dot }}
+                                  />
+                                  @{item.repo_name}
+                                </span>
+                              );
+                            })()}
+                            {item.pending_blocker ? (
+                              <span
+                                style={{
+                                  backgroundColor: "var(--mac-orange-soft)",
+                                  color: "var(--mac-orange)",
+                                }}
+                                className="inline-flex shrink-0 items-center rounded-full px-1.5 py-[1px] text-[10px] font-semibold"
+                              >
+                                有未完成项
+                              </span>
+                            ) : item.waiting_kind === "needs_decision" ? (
+                              <span
+                                style={{
+                                  backgroundColor: "var(--mac-purple-soft)",
+                                  color: "var(--mac-purple)",
+                                }}
+                                className="inline-flex shrink-0 items-center rounded-full px-1.5 py-[1px] text-[10px] font-semibold"
+                              >
+                                等你拍板
+                              </span>
+                            ) : null}
+                          </div>
                           <span
-                            style={{
-                              backgroundColor: "var(--mac-orange-soft)",
-                              color: "var(--mac-orange)",
-                            }}
-                            className="inline-flex shrink-0 items-center rounded-full px-1.5 py-[1px] text-[10px] font-semibold"
+                            className="shrink-0 text-[10.5px] tabular-nums"
+                            style={{ color: "var(--mac-tertiary)" }}
                           >
-                            有未完成项
+                            {formatRelativeAge(item.finished_at)}
                           </span>
-                        )}
-                      </div>
-                      <span
-                        className="shrink-0 text-[10.5px] tabular-nums"
-                        style={{ color: "var(--mac-tertiary)" }}
-                      >
-                        {formatRelativeAge(item.finished_at)}
-                      </span>
-                    </div>
+                        </div>
 
-                    {/* Row 2: Full-width clear Task Title (never squeezed by badges!) */}
-                    <p
-                      className="text-[13px] font-semibold leading-[1.4] line-clamp-2"
-                      style={{ color: "var(--mac-label)" }}
-                      title={item.title}
-                    >
-                      {item.title}
-                    </p>
+                        {/* Row 2: Full-width clear Task Title (never squeezed by badges!) */}
+                        <p
+                          className="text-[13px] font-semibold leading-[1.4] line-clamp-2"
+                          style={{ color: "var(--mac-label)" }}
+                          title={item.title}
+                        >
+                          {item.title}
+                        </p>
 
                     {/* Up to 2 lines concise summary */}
                     {item.summary && (
@@ -1075,10 +1137,33 @@ export function MainCockpit({
                       )}
                     </div>
                   </div>
-                ))}
+                    ))
+                  )}
+
+                  {(hiddenReviewCount > 0 || (reviewsExpanded && filteredReviews.length > 8)) && (
+                    <div
+                      className="pt-2"
+                      style={{ borderTop: "0.5px solid var(--mac-separator)" }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setReviewsExpanded((v) => !v)}
+                        style={{
+                          backgroundColor: "var(--mac-glass-pill)",
+                          color: "var(--mac-secondary)",
+                        }}
+                        className="w-full rounded-[8px] py-1.5 text-[11px] font-medium hover:bg-[var(--mac-control-hover)] hover:text-[var(--mac-label)] transition-colors cursor-pointer"
+                      >
+                        {reviewsExpanded
+                          ? "收起多余条目"
+                          : `展开更多（还有 ${hiddenReviewCount} 项 · 近 7 天）`}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Warm Translucent Ops Digest Callout Card */}
           {activeAlerts.length > 0 && (

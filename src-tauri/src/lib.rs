@@ -1221,6 +1221,7 @@ impl AppState {
                         agent_label: agent_label.to_string(),
                         title,
                         summary,
+                        waiting_kind: sidecar_core::ReviewWaitingKind::Completed,
                         pending_blocker: None,
                         search_query: None,
                         target_path: target_path.clone(),

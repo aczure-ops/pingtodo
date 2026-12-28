@@ -489,7 +489,7 @@ export function TrayPopover({
                                     </span>
                                   );
                                 })()}
-                                {review.pending_blocker && (
+                                {review.pending_blocker ? (
                                   <span
                                     style={{
                                       backgroundColor: "var(--mac-orange-soft)",
@@ -499,7 +499,17 @@ export function TrayPopover({
                                   >
                                     有未完成项
                                   </span>
-                                )}
+                                ) : review.waiting_kind === "needs_decision" ? (
+                                  <span
+                                    style={{
+                                      backgroundColor: "var(--mac-purple-soft)",
+                                      color: "var(--mac-purple)",
+                                    }}
+                                    className="rounded-full px-1.5 py-[1px] text-[10px] font-semibold"
+                                  >
+                                    等你拍板
+                                  </span>
+                                ) : null}
                               </div>
                               <span
                                 className="text-[10.5px] tabular-nums"

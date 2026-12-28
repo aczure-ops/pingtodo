@@ -60,7 +60,7 @@ cargo run -p tb-cli -- --help
 
 ## Reporting Issues
 
-When filing a bug report on [GitHub Issues](https://github.com/l0vest0rm/pingtodo/issues), please include:
+When filing a bug report on [GitHub Issues](https://github.com/aczure-ops/pingtodo/issues), please include:
 - macOS version and chip architecture (`arm64` / `x86_64`)
 - PingTodo version (`0.1.0` or commit SHA)
 - Steps to reproduce and any relevant redacted output from `pingtodo --verbose`

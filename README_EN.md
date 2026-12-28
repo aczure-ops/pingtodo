@@ -14,14 +14,14 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=flat-square" alt="MIT License"></a>
-  <a href="https://github.com/l0vest0rm/pingtodo/releases"><img src="https://img.shields.io/badge/macOS-13%2B_Apple_Silicon-111827?style=flat-square&logo=apple" alt="macOS 13+"></a>
+  <a href="https://github.com/aczure-ops/pingtodo/releases"><img src="https://img.shields.io/badge/macOS-13%2B_Apple_Silicon-111827?style=flat-square&logo=apple" alt="macOS 13+"></a>
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/Stack-Rust_%2B_Tauri_v2-DEA584?style=flat-square" alt="Rust + Tauri v2"></a>
   <img src="https://img.shields.io/badge/Data-Pure_GFM_Markdown-0EA5E9?style=flat-square" alt="Pure GFM Markdown">
   <img src="https://img.shields.io/badge/Telemetry-Zero_Cloud_Login-6366F1?style=flat-square" alt="Zero Cloud Login">
 </p>
 
 <p align="center">
-  <a href="https://github.com/l0vest0rm/pingtodo/releases">Download macOS .dmg</a> ·
+  <a href="https://github.com/aczure-ops/pingtodo/releases">Download macOS .dmg</a> ·
   <a href="#installation--build-from-source">Build from Source</a> ·
   <a href="#pingtodo-cli-quick-reference">CLI Reference</a> ·
   <a href="#ping4u-open-source-family--community">Ping4U Family</a> ·
@@ -83,7 +83,7 @@ When you run **Antigravity, Claude Code, Codex, and Cursor** in parallel across 
 
 ### Option 1: Download `.dmg` from GitHub Releases (Recommended)
 
-1. Download the latest `PingTodo-v0.1.0-arm64.dmg` (and `SHA256SUMS.txt`) from **[GitHub Releases](https://github.com/l0vest0rm/pingtodo/releases)**.
+1. Download the latest `PingTodo-v0.1.0-arm64.dmg` (and `SHA256SUMS.txt`) from **[GitHub Releases](https://github.com/aczure-ops/pingtodo/releases)**.
 2. Open the `.dmg` and drag **`PingTodo.app`** into **`Applications`**.
 3. Launch **PingTodo** to connect your coding agents and install the embedded `pingtodo` CLI.
 
@@ -103,7 +103,7 @@ When you run **Antigravity, Claude Code, Codex, and Cursor** in parallel across 
 Prerequisites: **macOS 13+**, **Rust 1.78+** (`rustup`), **Node.js 20+** (`npm`), plus built-in `/usr/bin/codesign` and `/usr/bin/hdiutil`.
 
 ```bash
-git clone https://github.com/l0vest0rm/pingtodo.git
+git clone https://github.com/aczure-ops/pingtodo.git
 cd pingtodo
 
 # Build PingTodo.app, PingTodo-v0.1.0-arm64.dmg, and SHA256SUMS.txt under dist-release/
@@ -153,7 +153,7 @@ PingTodo is part of the **[Ping4U](https://ping4u.cc/)** open-source developer t
 | Project | Focus | Repository / Link |
 | :--- | :--- | :--- |
 | **Ping4U** | Transparent AI subscription pricing, API relay multiplier & Prompt Cache monitoring, IP purity diagnostics & anti-ban error lookup | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
-| **PingTodo** | Local-first Markdown Todo + live multi-agent & multi-worktree cockpit for macOS (this repo) | [l0vest0rm/pingtodo](https://github.com/l0vest0rm/pingtodo) |
+| **PingTodo** | Local-first Markdown Todo + live multi-agent & multi-worktree cockpit for macOS (this repo) | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
 | **global-ai-pricing-radar** | Global official AI subscription & regional pricing tracker | [l0vest0rm/global-ai-pricing-radar](https://github.com/l0vest0rm/global-ai-pricing-radar) |
 | **ai-api-relay-benchmark** | Open API relay transparency, multiplier & Prompt Cache benchmark | [l0vest0rm/ai-api-relay-benchmark](https://github.com/l0vest0rm/ai-api-relay-benchmark) |
 

@@ -16,13 +16,14 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::{ReviewItemSource, WaitingReviewItem};
+use crate::{ReviewItemSource, ReviewWaitingKind, WaitingReviewItem};
 
-/// Default lookback window (hours) for filesystem-scanned deliverables.
-pub const DEFAULT_REVIEW_MAX_AGE_HOURS: u64 = 48;
+/// Default lookback window (hours) for filesystem-scanned deliverables (7 days so
+/// conversations waiting on user decisions over a weekend never silently disappear).
+pub const DEFAULT_REVIEW_MAX_AGE_HOURS: u64 = 168;
 
-/// Default maximum number of review items surfaced at once.
-pub const DEFAULT_REVIEW_LIMIT: usize = 8;
+/// Default maximum number of review items returned to the UI (UI collapses beyond top 8 with "展开更多").
+pub const DEFAULT_REVIEW_LIMIT: usize = 40;
 
 /// Maximum number of dismissed review IDs persisted in `AppConfig`.
 pub const MAX_DISMISSED_REVIEW_IDS: usize = 200;
@@ -36,14 +37,17 @@ pub const MAX_REVIEW_SUMMARY_CHARS: usize = 150;
 /// Maximum Unicode scalar characters kept in a detected pending blocker line.
 pub const MAX_REVIEW_BLOCKER_CHARS: usize = 130;
 
-/// Maximum recent Antigravity conversation transcripts inspected for finished replies.
-const MAX_ANTIGRAVITY_TRANSCRIPTS: usize = 30;
+/// Maximum real top-level Antigravity conversations inspected (counted AFTER skipping subagents/workers!).
+const MAX_ANTIGRAVITY_TOP_LEVEL_CONVS: usize = 100;
+
+/// Safety cap on total brain directories checked while skipping subagents.
+const MAX_ANTIGRAVITY_RAW_DIRS_SCANNED: usize = 400;
 
 /// Maximum tail bytes read from each `transcript.jsonl` to inspect the latest finished turn.
 const MAX_TRANSCRIPT_TAIL_BYTES: u64 = 96 * 1024;
 
 /// Maximum tail lines scanned from `~/.codex/session_index.jsonl`.
-const CODEX_SESSION_TAIL_LINES: usize = 20;
+const CODEX_SESSION_TAIL_LINES: usize = 50;
 
 /// Directory names excluded when scanning `~/.gemini/antigravity/brain/*`.
 const SKIPPED_BRAIN_DIRS: &[&str] = &["tempmediaStorage", ".system_generated", "scratch"];
@@ -242,6 +246,7 @@ pub fn create_demo_waiting_reviews(
         agent_label: "Antigravity".to_string(),
         title: "支付回调幂等与签名容差方案预览".to_string(),
         summary: "已输出 Stripe 回调签名 300s 容差与 24h 幂等去重设计预览，等你拍板后再决定是否转入今日待办。".to_string(),
+        waiting_kind: ReviewWaitingKind::NeedsDecision,
         pending_blocker: None,
         search_query: Some("支付回调幂等与签名容差".to_string()),
         target_path: target,
@@ -369,6 +374,7 @@ fn scan_antigravity_brain(
                 agent_label: "Antigravity".to_string(),
                 title,
                 summary,
+                waiting_kind: ReviewWaitingKind::Completed,
                 pending_blocker: None,
                 search_query: None,
                 target_path: Some(md_path_str),
@@ -427,19 +433,37 @@ fn scan_antigravity_finished_replies(
     }
 
     candidates.sort_by_key(|b| std::cmp::Reverse(b.0));
-    candidates.truncate(MAX_ANTIGRAVITY_TRANSCRIPTS);
+    candidates.truncate(MAX_ANTIGRAVITY_RAW_DIRS_SCANNED);
 
+    // Filter out child subagents/swarm workers FIRST so they never steal scan quota from real top-level conversations!
+    let mut top_level_inspected = 0usize;
     for (mtime, conv_id, transcript_path) in candidates {
-        if let Some(item) = parse_finished_antigravity_reply(
+        if top_level_inspected >= MAX_ANTIGRAVITY_TOP_LEVEL_CONVS {
+            break;
+        }
+        match parse_finished_antigravity_reply(
             &conv_id,
             &transcript_path,
             mtime,
             cutoff_ts,
             dismissed,
         ) {
-            out.push(item);
+            TranscriptScanOutcome::SubagentSkipped => continue,
+            TranscriptScanOutcome::TopLevelNoItem => {
+                top_level_inspected += 1;
+            }
+            TranscriptScanOutcome::Matched(item) => {
+                top_level_inspected += 1;
+                out.push(*item);
+            }
         }
     }
+}
+
+enum TranscriptScanOutcome {
+    SubagentSkipped,
+    TopLevelNoItem,
+    Matched(Box<WaitingReviewItem>),
 }
 
 fn parse_finished_antigravity_reply(
@@ -448,9 +472,14 @@ fn parse_finished_antigravity_reply(
     file_mtime: i64,
     cutoff_ts: i64,
     dismissed: &HashSet<&str>,
-) -> Option<WaitingReviewItem> {
-    let mut file = File::open(transcript_path).ok()?;
-    let file_len = file.metadata().ok()?.len();
+) -> TranscriptScanOutcome {
+    let Ok(mut file) = File::open(transcript_path) else {
+        return TranscriptScanOutcome::SubagentSkipped;
+    };
+    let Ok(meta) = file.metadata() else {
+        return TranscriptScanOutcome::SubagentSkipped;
+    };
+    let file_len = meta.len();
 
     // 1. Inspect line 0 to filter out child subagents/workers and harvest the opening search phrase.
     let mut first_line = String::new();
@@ -458,7 +487,9 @@ fn parse_finished_antigravity_reply(
         let mut head_reader = BufReader::new(&file);
         let _ = head_reader.read_line(&mut first_line);
     }
-    let first_val = serde_json::from_str::<Value>(first_line.trim()).ok()?;
+    let Ok(first_val) = serde_json::from_str::<Value>(first_line.trim()) else {
+        return TranscriptScanOutcome::SubagentSkipped;
+    };
     let first_source = first_val
         .get("source")
         .and_then(Value::as_str)
@@ -470,7 +501,7 @@ fn parse_finished_antigravity_reply(
     if first_source.eq_ignore_ascii_case("SYSTEM")
         && (first_content.contains("sender=") || first_content.contains("Subagent"))
     {
-        return None;
+        return TranscriptScanOutcome::SubagentSkipped;
     }
     let first_prompt = extract_user_request_text(first_content)
         .unwrap_or_else(|| first_content.trim().to_string());
@@ -478,9 +509,13 @@ fn parse_finished_antigravity_reply(
 
     // 2. Read only the tail window (<= 96 KB) so multi-megabyte transcripts parse in sub-millisecond time.
     let tail_start = file_len.saturating_sub(MAX_TRANSCRIPT_TAIL_BYTES);
-    file.seek(SeekFrom::Start(tail_start)).ok()?;
+    if file.seek(SeekFrom::Start(tail_start)).is_err() {
+        return TranscriptScanOutcome::TopLevelNoItem;
+    }
     let mut tail_buf = Vec::new();
-    file.read_to_end(&mut tail_buf).ok()?;
+    if file.read_to_end(&mut tail_buf).is_err() {
+        return TranscriptScanOutcome::TopLevelNoItem;
+    }
     let tail_str = String::from_utf8_lossy(&tail_buf);
 
     let mut parsed_lines: Vec<Value> = Vec::new();
@@ -499,7 +534,9 @@ fn parse_finished_antigravity_reply(
     }
 
     // 3. The conversation MUST have ended on a visible final assistant reply (not mid-tool-call).
-    let last = parsed_lines.last()?;
+    let Some(last) = parsed_lines.last() else {
+        return TranscriptScanOutcome::TopLevelNoItem;
+    };
     let last_source = last.get("source").and_then(Value::as_str).unwrap_or("");
     let last_type = last.get("type").and_then(Value::as_str).unwrap_or("");
     let has_pending_tools = last
@@ -510,16 +547,19 @@ fn parse_finished_antigravity_reply(
         || !last_type.eq_ignore_ascii_case("PLANNER_RESPONSE")
         || has_pending_tools
     {
-        return None;
+        return TranscriptScanOutcome::TopLevelNoItem;
     }
 
-    let reply_raw = last
+    let Some(reply_raw) = last
         .get("content")
         .and_then(Value::as_str)
         .map(str::trim)
-        .filter(|s| !s.is_empty())?;
+        .filter(|s| !s.is_empty())
+    else {
+        return TranscriptScanOutcome::TopLevelNoItem;
+    };
     if reply_raw.chars().count() < 24 {
-        return None;
+        return TranscriptScanOutcome::TopLevelNoItem;
     }
 
     let finished_at = last
@@ -529,11 +569,12 @@ fn parse_finished_antigravity_reply(
         .map(|dt| dt.timestamp())
         .unwrap_or(file_mtime);
     if finished_at < cutoff_ts {
-        return None;
+        return TranscriptScanOutcome::TopLevelNoItem;
     }
 
-    // 4. Anti-noise gate: require substantive work tool calls in the latest turn/tail OR explicit
-    //    completion/blocker language so casual Q&A chats never spam "待你验收".
+    // 4. Anti-noise gate: surface conversations that EITHER ran substantive work tools,
+    //    OR hit a blocker, OR asked the user a concrete decision question ("等你拍板"),
+    //    OR emitted explicit completion signals.
     let mut work_tool_calls = 0u32;
     let mut latest_substantive_prompt: Option<String> = None;
     let mut touched_paths: Vec<String> = Vec::new();
@@ -595,16 +636,29 @@ fn parse_finished_antigravity_reply(
     }
 
     let pending_blocker = extract_pending_blocker(reply_raw);
+    let decision_prompt = extract_decision_prompt(reply_raw);
     let has_completion_signal = contains_completion_signal(reply_raw);
-    if work_tool_calls == 0 && pending_blocker.is_none() && !has_completion_signal {
-        return None;
+    if work_tool_calls == 0
+        && pending_blocker.is_none()
+        && decision_prompt.is_none()
+        && !has_completion_signal
+    {
+        return TranscriptScanOutcome::TopLevelNoItem;
     }
 
     // 5. Build stable per-turn ID so dismissing hides this turn, while a newer finished turn resurfaces.
     let id = format!("agmsg:{}:{finished_at}", sha256_prefix_12(conv_id));
     if dismissed.contains(id.as_str()) {
-        return None;
+        return TranscriptScanOutcome::TopLevelNoItem;
     }
+
+    let waiting_kind = if pending_blocker.is_some() {
+        ReviewWaitingKind::HasBlocker
+    } else if decision_prompt.is_some() {
+        ReviewWaitingKind::NeedsDecision
+    } else {
+        ReviewWaitingKind::Completed
+    };
 
     let repo_name = infer_git_repo_from_paths(&touched_paths);
     let title = extract_completion_title(
@@ -612,14 +666,18 @@ fn parse_finished_antigravity_reply(
         &first_prompt,
         latest_substantive_prompt.as_deref(),
     );
-    let summary = extract_completion_summary(reply_raw, &title, pending_blocker.as_deref());
+    let summary = match (&waiting_kind, &decision_prompt) {
+        (ReviewWaitingKind::NeedsDecision, Some(dp)) => dp.clone(),
+        _ => extract_completion_summary(reply_raw, &title, pending_blocker.as_deref()),
+    };
 
-    Some(WaitingReviewItem {
+    TranscriptScanOutcome::Matched(Box::new(WaitingReviewItem {
         id,
         source: ReviewItemSource::AntigravityConversation,
         agent_label: "Antigravity".to_string(),
         title,
         summary,
+        waiting_kind,
         pending_blocker,
         search_query: (!search_query.is_empty()).then_some(search_query),
         target_path: None,
@@ -627,7 +685,7 @@ fn parse_finished_antigravity_reply(
         branch: None,
         finished_at,
         session_id: Some(conv_id.to_string()),
-    })
+    }))
 }
 
 fn is_uuid_like(s: &str) -> bool {
@@ -729,6 +787,106 @@ fn is_blocker_section_heading(line_clean: &str) -> bool {
         "需要您",
     ];
     line_clean.chars().count() <= 28 && HEADERS.iter().any(|h| line_clean.contains(h))
+}
+
+/// Detect when an assistant reply ends by asking the user to make a choice or confirm next steps
+/// (e.g. "你现在想先从哪一步开始？我可以立刻帮你：1. ... 2. ..."), returning a concise preview
+/// of the pending decision question + options.
+fn extract_decision_prompt(reply: &str) -> Option<String> {
+    const DECISION_KEYWORDS: &[&str] = &[
+        "从哪一步开始",
+        "先从哪",
+        "你想先",
+        "你要不要",
+        "要不要我",
+        "你觉得呢",
+        "你觉得行不",
+        "你怎么看",
+        "你更倾向",
+        "选哪个",
+        "选 1 还是",
+        "请确认",
+        "确认一下",
+        "确认后我",
+        "拍板",
+        "告诉我你的选择",
+        "回复后我",
+        "等你确认",
+        "可以的话我就",
+        "行的话我",
+        "我可以立刻帮你",
+        "下一步你想",
+        "接下来你想",
+        "你更喜欢",
+        "你想用哪",
+        "which option",
+        "would you like me to",
+        "should i proceed",
+        "let me know which",
+    ];
+
+    // Collect non-code non-empty lines from the reply and inspect the tail (last 8 lines).
+    let mut in_code_block = false;
+    let mut clean_lines: Vec<String> = Vec::new();
+    for raw_line in reply.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.starts_with("```") {
+            in_code_block = !in_code_block;
+            continue;
+        }
+        if in_code_block || trimmed.is_empty() || trimmed == "---" {
+            continue;
+        }
+        let clean = strip_markdown_inline(trimmed);
+        if clean.chars().count() >= 4 {
+            clean_lines.push(clean);
+        }
+    }
+    if clean_lines.is_empty() {
+        return None;
+    }
+
+    let tail_start = clean_lines.len().saturating_sub(8);
+    let tail = &clean_lines[tail_start..];
+
+    let mut trigger_idx: Option<usize> = None;
+    for (idx, line) in tail.iter().enumerate() {
+        let lower = line.to_ascii_lowercase();
+        let has_kw = DECISION_KEYWORDS
+            .iter()
+            .any(|kw| line.contains(kw) || lower.contains(kw));
+        // Ignore pure polite closing clichés like "还有哪里不顺眼的地方随时说"
+        let is_polite_closer = line.contains("随时说") || line.contains("随时告诉我");
+        if has_kw && !is_polite_closer {
+            trigger_idx = Some(idx);
+            break;
+        }
+    }
+
+    // Fallback: if the very last 2 lines contain an explicit direct question (`？` / `?`) addressing the user
+    if trigger_idx.is_none() {
+        let last_two_start = tail.len().saturating_sub(2);
+        for (offset, line) in tail[last_two_start..].iter().enumerate() {
+            let is_question = (line.ends_with('？') || line.ends_with('?'))
+                && (line.contains('你') || line.contains('您') || line.contains("还是"));
+            let is_polite_closer = line.contains("随时说") || line.contains("随时告诉我");
+            if is_question && !is_polite_closer {
+                trigger_idx = Some(last_two_start + offset);
+                break;
+            }
+        }
+    }
+
+    let start_idx = trigger_idx?;
+    let snippet_parts: Vec<&str> = tail[start_idx..]
+        .iter()
+        .take(3)
+        .map(String::as_str)
+        .collect();
+    Some(truncate_chars(
+        &snippet_parts.join(" · "),
+        MAX_REVIEW_SUMMARY_CHARS,
+    ))
 }
 
 fn is_blocker_line(line_clean: &str) -> bool {
@@ -1209,6 +1367,7 @@ fn scan_codex_sessions(
             agent_label: "Codex".to_string(),
             title,
             summary,
+            waiting_kind: ReviewWaitingKind::Completed,
             pending_blocker: None,
             search_query: None,
             target_path: None,
@@ -1477,6 +1636,7 @@ mod tests {
                 agent_label: "Antigravity".to_string(),
                 title: format!("Item {i}"),
                 summary: "summary".to_string(),
+                waiting_kind: ReviewWaitingKind::Completed,
                 pending_blocker: None,
                 search_query: None,
                 target_path: Some(format!("/tmp/doc-{i}.md")),
@@ -1494,6 +1654,7 @@ mod tests {
                 agent_label: "Claude Code".to_string(),
                 title: format!("Hook {i}"),
                 summary: "hook summary".to_string(),
+                waiting_kind: ReviewWaitingKind::Completed,
                 pending_blocker: None,
                 search_query: None,
                 target_path: Some(format!("/tmp/repo-{i}")),
@@ -1505,7 +1666,7 @@ mod tests {
             .collect();
 
         let dismissed = vec!["hook:claude:h4:2004".to_string()];
-        let merged = merge_waiting_reviews(scanned, &hooks, &dismissed, DEFAULT_REVIEW_LIMIT);
+        let merged = merge_waiting_reviews(scanned, &hooks, &dismissed, 8);
         assert_eq!(merged.len(), 8);
         assert_eq!(merged[0].id, "hook:claude:h3:2003");
         assert!(!merged.iter().any(|it| it.id == "hook:claude:h4:2004"));
@@ -1612,6 +1773,46 @@ mod tests {
             "帮我深度拆解一下昨天刚发布的那份超过两万字的行业深度调研长文报告《中文 X 的一周高频反差观察》，看看有哪些能复用";
         let book_title = summarize_prompt_as_task_title(long_book_prompt);
         assert_eq!(book_title, "《中文 X 的一周高频反差观察》 解读与分析");
+    }
+
+    #[test]
+    fn detects_decision_waiting_conversation_past_subagents_and_48h() {
+        let tmp = TempDir::new().expect("tempdir");
+        let now_ts = DateTime::parse_from_rfc3339("2026-12-28T03:00:00Z")
+            .unwrap()
+            .timestamp();
+
+        // Create 35 newer subagent worker transcripts that must NOT starve real conversations!
+        for i in 0..35 {
+            let sub_dir = tmp.path().join(format!(
+                ".gemini/antigravity/brain/00000000-0000-0000-0000-{i:012}/.system_generated/logs"
+            ));
+            fs::create_dir_all(&sub_dir).unwrap();
+            fs::write(
+                sub_dir.join("transcript.jsonl"),
+                r#"{"source":"SYSTEM","type":"SYSTEM_MESSAGE","content":"<SYSTEM_MESSAGE> sender=parent-conv"}"#,
+            )
+            .unwrap();
+        }
+
+        // Create a real top-level conversation from ~60 hours ago (within 7d, > 48h) with zero write tools,
+        // ending with a decision prompt ("你现在想先从哪一步开始？")
+        let target_dir = tmp.path().join(
+            ".gemini/antigravity/brain/2070169e-5409-4017-a538-f6ab30db4b17/.system_generated/logs",
+        );
+        fs::create_dir_all(&target_dir).unwrap();
+        let transcript = [
+            r#"{"source":"USER_EXPLICIT","type":"USER_INPUT","created_at":"2026-12-25T14:00:00Z","content":"<USER_REQUEST>\nhttps://github.com/l0vest0rm/mcp-server 读一下这个项目先\n</USER_REQUEST>"}"#,
+            r#"{"source":"MODEL","type":"PLANNER_RESPONSE","created_at":"2026-12-25T15:00:00Z","content":"已看完仓库结构与核心亮点。\n\n你现在想先从哪一步开始？我可以立刻帮你：\n1. 直接起草新版 README.md（中英双语或中文主版）；\n2. 或者直接把 V2EX / LINUX DO / X / Show HN 这几个社区的宣发成稿写出来供你挑改。"}"#,
+        ]
+        .join("\n");
+        fs::write(target_dir.join("transcript.jsonl"), transcript).unwrap();
+
+        let items = scan_waiting_reviews(tmp.path(), now_ts, DEFAULT_REVIEW_MAX_AGE_HOURS, &[]);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].waiting_kind, ReviewWaitingKind::NeedsDecision);
+        assert!(items[0].summary.contains("你现在想先从哪一步开始"));
+        assert!(items[0].summary.contains("直接起草新版 README.md"));
     }
 
     #[test]

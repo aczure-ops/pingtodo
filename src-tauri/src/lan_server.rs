@@ -603,6 +603,7 @@ mod tests {
                 agent_label: "Antigravity".to_string(),
                 title: "Preview".to_string(),
                 summary: "Summary".to_string(),
+                waiting_kind: sidecar_core::ReviewWaitingKind::Completed,
                 pending_blocker: None,
                 search_query: None,
                 target_path: Some(

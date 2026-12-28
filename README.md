@@ -14,14 +14,14 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=flat-square" alt="MIT License"></a>
-  <a href="https://github.com/l0vest0rm/pingtodo/releases"><img src="https://img.shields.io/badge/macOS-13%2B_Apple_Silicon-111827?style=flat-square&logo=apple" alt="macOS 13+"></a>
+  <a href="https://github.com/aczure-ops/pingtodo/releases"><img src="https://img.shields.io/badge/macOS-13%2B_Apple_Silicon-111827?style=flat-square&logo=apple" alt="macOS 13+"></a>
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/Stack-Rust_%2B_Tauri_v2-DEA584?style=flat-square" alt="Rust + Tauri v2"></a>
   <img src="https://img.shields.io/badge/Data-Pure_GFM_Markdown-0EA5E9?style=flat-square" alt="Pure GFM Markdown">
   <img src="https://img.shields.io/badge/Telemetry-Zero_Cloud_Login-6366F1?style=flat-square" alt="Zero Cloud Login">
 </p>
 
 <p align="center">
-  <a href="https://github.com/l0vest0rm/pingtodo/releases">下载 macOS 安装包 (.dmg)</a> ·
+  <a href="https://github.com/aczure-ops/pingtodo/releases">下载 macOS 安装包 (.dmg)</a> ·
   <a href="#快速安装与构建">从源码构建</a> ·
   <a href="#pingtodo-cli-命令速查">CLI 速查</a> ·
   <a href="#ping4u-开源生态与社区致谢">Ping4U 生态</a> ·
@@ -83,7 +83,7 @@
 
 ### 方式一：下载 GitHub Releases 预编译 `.dmg`（推荐）
 
-1. 前往 **[Releases 页面](https://github.com/l0vest0rm/pingtodo/releases)** 下载最新版 `PingTodo-v0.1.0-arm64.dmg`（可结合 `SHA256SUMS.txt` 校验完整性）。
+1. 前往 **[Releases 页面](https://github.com/aczure-ops/pingtodo/releases)** 下载最新版 `PingTodo-v0.1.0-arm64.dmg`（可结合 `SHA256SUMS.txt` 校验完整性）。
 2. 双击打开 `.dmg`，将 **`PingTodo.app`** 拖入 **`Applications`** 文件夹。
 3. 首次启动打开 PingTodo，按照引导一键连接已安装的 Coding Agent 并安装 `pingtodo` CLI（或手动执行下方软链命令）。
 
@@ -103,7 +103,7 @@
 前置依赖：**macOS 13+**、**Rust 1.78+**（`rustup`）、**Node.js 20+**（`npm`）及系统自带 `/usr/bin/codesign` 与 `/usr/bin/hdiutil`。
 
 ```bash
-git clone https://github.com/l0vest0rm/pingtodo.git
+git clone https://github.com/aczure-ops/pingtodo.git
 cd pingtodo
 
 # 仅打包到 dist-release/（生成 PingTodo.app、PingTodo-v0.1.0-arm64.dmg 与 SHA256SUMS.txt）
@@ -153,13 +153,13 @@ PingTodo 是 **[Ping4U](https://ping4u.cc/)** 面向独立开发者与 AI 工程
 | 项目 | 定位 | 仓库 / 入口 |
 | :--- | :--- | :--- |
 | **Ping4U** | 开源 AI 订阅透明比价、API 中转倍率与 Prompt Cache 监测、IP 纯净度体检与报错防封工具箱 | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
-| **PingTodo** | macOS 本地优先 Markdown Todo + 多 Agent 实时交付与多 Worktree 态势控制台（本仓库） | [l0vest0rm/pingtodo](https://github.com/l0vest0rm/pingtodo) |
+| **PingTodo** | macOS 本地优先 Markdown Todo + 多 Agent 实时交付与多 Worktree 态势控制台（本仓库） | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
 | **global-ai-pricing-radar** | 全球主流 AI 官方订阅跨区价格与动态追踪雷达 | [l0vest0rm/global-ai-pricing-radar](https://github.com/l0vest0rm/global-ai-pricing-radar) |
 | **ai-api-relay-benchmark** | 大模型 API 中转站透明度、倍率与 Prompt Cache 基准评测 | [l0vest0rm/ai-api-relay-benchmark](https://github.com/l0vest0rm/ai-api-relay-benchmark) |
 
 ### 社区致谢
 
-- 特别感谢 **[LINUX DO](https://linux.do/)** 社区（真诚、友善、团结、专业）对独立开发者开源项目长期以来的交流、实测反馈与共建氛围。如果你来自 LINUX DO，欢迎在 [GitHub Issues](https://github.com/l0vest0rm/pingtodo/issues) 或社区原帖留下使用体验与改进建议！
+- 特别感谢 **[LINUX DO](https://linux.do/)** 社区（真诚、友善、团结、专业）对独立开发者开源项目长期以来的交流、实测反馈与共建氛围。如果你来自 LINUX DO，欢迎在 [GitHub Issues](https://github.com/aczure-ops/pingtodo/issues) 或社区原帖留下使用体验与改进建议！
 
 ---
 

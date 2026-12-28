@@ -446,6 +446,18 @@ pub enum ReviewItemSource {
     CursorHook,
 }
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewWaitingKind {
+    /// AI asked a question / offered options and is waiting for the user's decision ("等你拍板").
+    NeedsDecision,
+    /// AI hit a blocker / unfinished batch item needing human action ("有未完成项").
+    HasBlocker,
+    /// AI finished a deliverable / report / code task ("已完工").
+    #[default]
+    Completed,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct WaitingReviewItem {
     pub id: String,
@@ -453,6 +465,8 @@ pub struct WaitingReviewItem {
     pub agent_label: String,
     pub title: String,
     pub summary: String,
+    #[serde(default)]
+    pub waiting_kind: ReviewWaitingKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending_blocker: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

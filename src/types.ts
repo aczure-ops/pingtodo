@@ -264,12 +264,15 @@ export type ReviewItemSource =
   | "codex_session"
   | "cursor_hook";
 
+export type ReviewWaitingKind = "needs_decision" | "has_blocker" | "completed";
+
 export interface WaitingReviewItem {
   id: string;
   source: ReviewItemSource;
   agent_label: string;
   title: string;
   summary: string;
+  waiting_kind?: ReviewWaitingKind;
   pending_blocker?: string | null;
   search_query?: string | null;
   target_path: string | null;
