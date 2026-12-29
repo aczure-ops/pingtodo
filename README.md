@@ -235,14 +235,15 @@ cd pingtodo
 
 ## Ping4U 开源家族
 
-PingTodo 是 **[Ping4U](https://ping4u.cc/)** 面向独立开发者与 AI 工程实践者的开源工具家族成员之一（由 [data/open-source-family.json](data/open-source-family.json) 统一维护并跨仓自动同步）：
+PingTodo 是 **[Ping4U AI Labs](https://ping4u.cc/lab)**（[ping4u.cc](https://ping4u.cc/) 官方开源工具与零后端在线诊断商店）家族成员之一，由 [data/open-source-family.json](data/open-source-family.json) 统一维护并跨仓自动同步：
 
 <!-- PING4U-FAMILY:START -->
 | 项目 | 定位 | 仓库 / 入口 |
 | :--- | :--- | :--- |
-| **Ping4U** | 开源 AI 订阅透明比价、API 中转倍率与缓存监测、IP 纯净度体检与报错防封工具箱 | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
+| **Ping4U** | 开源 AI 订阅透明比价、API 中转倍率与缓存监测、IP 纯净度体检与报错防封工具箱 | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [AI Labs (ping4u.cc/lab)](https://ping4u.cc/lab) |
 | **PingTodo** | 给多开 AI 编程工具的 macOS 实时待办工作台（交付验收 · 一键回原会话 · 本地 Markdown · 多 Worktree）（本仓库） | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
-| **MCPRuntime** | 纯 C23 单进程 macOS MCP 网关，让 ChatGPT / Gemini 网页端与手机 App 安全操作本机（2 工具省上下文） | `即将开源` |
+| **mcpd (mcp-server)** | 纯 C23 单进程 macOS MCP 网关，让 ChatGPT / Gemini 网页端与手机 App 安全操作本机（2 工具省上下文） | [l0vest0rm/mcp-server](https://github.com/l0vest0rm/mcp-server) |
+| **ai-split-tunnel-and-antiban-kit** | AI 双层精准分流规则（Clash / Surge / Sing-box）、终端 IP 守卫脚本与 58+ 报错码速查库 | [l0vest0rm/ai-split-tunnel-and-antiban-kit](https://github.com/l0vest0rm/ai-split-tunnel-and-antiban-kit) |
 | **global-ai-pricing-radar** | 全球主流 AI 官方订阅跨区价格与动态追踪雷达 | [l0vest0rm/global-ai-pricing-radar](https://github.com/l0vest0rm/global-ai-pricing-radar) |
 | **ai-api-relay-benchmark** | 大模型 API 中转站透明度、倍率与 Prompt Cache 基准评测 | [l0vest0rm/ai-api-relay-benchmark](https://github.com/l0vest0rm/ai-api-relay-benchmark) |
 <!-- PING4U-FAMILY:END -->

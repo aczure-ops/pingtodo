@@ -8,8 +8,8 @@
       "name": "Ping4U",
       "repo": "l0vest0rm/ping4u",
       "url": "https://github.com/l0vest0rm/ping4u",
-      "site": "https://ping4u.cc/",
-      "site_label": "ping4u.cc",
+      "site": "https://ping4u.cc/lab",
+      "site_label": "AI Labs (ping4u.cc/lab)",
       "status": "public",
       "summary_zh": "开源 AI 订阅透明比价、API 中转倍率与缓存监测、IP 纯净度体检与报错防封工具箱",
       "summary_en": "Open-source AI subscription pricing, API relay multiplier & Prompt Cache monitor, IP purity & anti-ban toolkit"
@@ -24,13 +24,22 @@
       "summary_en": "Local-first macOS Todo & live multi-agent / multi-worktree cockpit (Rust + Tauri v2)"
     },
     {
-      "id": "mcpruntime",
-      "name": "MCPRuntime",
-      "repo": "",
-      "url": "",
-      "status": "coming_soon",
+      "id": "mcp-server",
+      "name": "mcpd (mcp-server)",
+      "repo": "l0vest0rm/mcp-server",
+      "url": "https://github.com/l0vest0rm/mcp-server",
+      "status": "public",
       "summary_zh": "纯 C23 单进程 macOS MCP 网关，让 ChatGPT / Gemini 网页端与手机 App 安全操作本机（2 工具省上下文）",
       "summary_en": "Pure C23 single-process macOS MCP gateway letting ChatGPT / Gemini web & mobile safely operate your Mac"
+    },
+    {
+      "id": "ai-split-tunnel-and-antiban-kit",
+      "name": "ai-split-tunnel-and-antiban-kit",
+      "repo": "l0vest0rm/ai-split-tunnel-and-antiban-kit",
+      "url": "https://github.com/l0vest0rm/ai-split-tunnel-and-antiban-kit",
+      "status": "public",
+      "summary_zh": "AI 双层精准分流规则（Clash / Surge / Sing-box）、终端 IP 守卫脚本与 58+ 报错码速查库",
+      "summary_en": "Two-tier AI split-tunnel rulesets (Clash / Surge / Sing-box), terminal IP guard & 58+ error-code lookup"
     },
     {
       "id": "global-ai-pricing-radar",

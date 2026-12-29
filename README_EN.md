@@ -221,12 +221,15 @@ cd pingtodo
 
 ## Ping4U Open-Source Family
 
+PingTodo is part of **[Ping4U AI Labs](https://ping4u.cc/lab)** — Ping4U's open-source & zero-backend diagnostic toolkit showcase:
+
 <!-- PING4U-FAMILY:START -->
 | Project | Focus | Links |
 | :--- | :--- | :--- |
-| **Ping4U** | Open-source AI subscription pricing, API relay multiplier & Prompt Cache monitor, IP purity & anti-ban toolkit | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [ping4u.cc](https://ping4u.cc/) |
+| **Ping4U** | Open-source AI subscription pricing, API relay multiplier & Prompt Cache monitor, IP purity & anti-ban toolkit | [l0vest0rm/ping4u](https://github.com/l0vest0rm/ping4u) · [AI Labs (ping4u.cc/lab)](https://ping4u.cc/lab) |
 | **PingTodo** | Local-first macOS Todo & live multi-agent / multi-worktree cockpit (Rust + Tauri v2) (this repo) | [aczure-ops/pingtodo](https://github.com/aczure-ops/pingtodo) |
-| **MCPRuntime** | Pure C23 single-process macOS MCP gateway letting ChatGPT / Gemini web & mobile safely operate your Mac | `Coming Soon` |
+| **mcpd (mcp-server)** | Pure C23 single-process macOS MCP gateway letting ChatGPT / Gemini web & mobile safely operate your Mac | [l0vest0rm/mcp-server](https://github.com/l0vest0rm/mcp-server) |
+| **ai-split-tunnel-and-antiban-kit** | Two-tier AI split-tunnel rulesets (Clash / Surge / Sing-box), terminal IP guard & 58+ error-code lookup | [l0vest0rm/ai-split-tunnel-and-antiban-kit](https://github.com/l0vest0rm/ai-split-tunnel-and-antiban-kit) |
 | **global-ai-pricing-radar** | Regional official pricing tracker across major AI subscriptions | [l0vest0rm/global-ai-pricing-radar](https://github.com/l0vest0rm/global-ai-pricing-radar) |
 | **ai-api-relay-benchmark** | Transparency, multiplier & Prompt Cache benchmarks for LLM API relays | [l0vest0rm/ai-api-relay-benchmark](https://github.com/l0vest0rm/ai-api-relay-benchmark) |
 <!-- PING4U-FAMILY:END -->
