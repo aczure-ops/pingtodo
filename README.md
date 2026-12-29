@@ -27,7 +27,8 @@
   <a href="#四个每天都在发生的真实场景">真实应用场景</a> ·
   <a href="#30-秒安装上手macos-与-windows">30 秒上手</a> ·
   <a href="#原生支持的-6-款-ai-编程工具">支持工具</a> ·
-  <a href="#命令行与架构说明">CLI 与架构</a> ·
+  <a href="https://ping4u.cc/lab?utm_source=github&utm_medium=pingtodo&utm_campaign=readme-top">Ping4U AI Labs</a> ·
+  <a href="https://ping4u.cc/calculator/subscription-vs-api?utm_source=github&utm_medium=pingtodo&utm_campaign=readme-top">订阅 vs API 回本计算器</a> ·
   <a href="README_EN.md">English</a>
 </p>
 
